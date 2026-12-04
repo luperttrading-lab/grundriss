@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.1';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.2';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -191,6 +191,19 @@ function plane(x0,y0,x1,y1,z,mat,grp,down){
   var cx=(x0+x1)/2,cy=(y0+y1)/2;for(var i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+cx)/s,(p.getY(i)+cy)/s);
   var m=new THREE.Mesh(geo,mat);m.rotation.x=down?Math.PI/2:-Math.PI/2;m.position.set(cx,z,-cy);(grp||G.house).add(m);return m;
 }
+
+/* Gelände: Haus, Terrasse und Hof liegen eben. Nördlich davon fällt der Garten zur Straße hin ab (Gartenfoto, Angabe des Eigentümers).
+   Höhenunterschied geschätzt: 1,4 m bis zur Straße, weicher Übergang. */
+var GEL={y0:14.5,y1:28.3,D:1.4};
+function gh(x,y){var t=(y-GEL.y0)/(GEL.y1-GEL.y0);t=t<0?0:(t>1?1:t);return -GEL.D*t*t*(3-2*t);}
+function gplane(x0,y0,x1,y1,z,mat){      // Bodenfläche, die dem Gelände folgt
+  var ny=Math.max(1,Math.ceil((y1-y0)/0.5)),geo=new THREE.PlaneGeometry(x1-x0,y1-y0,1,ny),s=SC[mat.uuid]||1;
+  var uv=geo.attributes.uv,p=geo.attributes.position,cx=(x0+x1)/2,cy=(y0+y1)/2;
+  for(var i=0;i<p.count;i++){var X=p.getX(i)+cx,Y=p.getY(i)+cy;uv.setXY(i,X/s,Y/s);p.setZ(i,gh(X,Y));}
+  geo.computeVertexNormals();var m=new THREE.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(cx,z,-cy);G.house.add(m);return m;}
+function hbox(x0,y0,x1,y1,z0,z1,mat,tief){ // Hecke oder Kante, die in Stücken von 1 m dem Gelände folgt
+  tief=(tief===undefined)?0.2:tief;var n=Math.max(1,Math.ceil((y1-y0)/1.0)),i;
+  for(i=0;i<n;i++){var a=y0+(y1-y0)*i/n,b=y0+(y1-y0)*(i+1)/n,g=gh((x0+x1)/2,(a+b)/2);box(x0,a,x1,b,z0+g-tief,z1+g,mat);}}
 
 /* Feuer: Scheite, Glut, weiche Flammenzungen (zur Kamera gedrehte Flächen, aufaddiert) und Funken.
    Innen brennt es, wenn man im Haus ist, außen, wenn man draußen ist. */
@@ -353,9 +366,9 @@ ROOMS.forEach(function(R){ R.r.forEach(function(q){
 });});
 /* Gelände */
 var KT={x0:17.35,x1:18.33,y0:-0.86,y1:3.63,z:-2.30};
-[[-60,-60,17.33,5.655],[17.33,-60,KT.x1,KT.y0],[17.33,KT.y1,KT.x1,5.655],[KT.x1,-60,80,5.655],[-60,5.655,0.415,7.155],[3.64,5.655,80,7.155],[-60,7.155,80,80]].forEach(function(q){plane(q[0],q[1],q[2],q[3],-0.06,MAT.gras);}); // Rasen, am Treppenloch ausgespart
-plane(-7.2,2.9,0,24.5,-0.03,MAT.pflaster);          // Zufahrt und Hof
-plane(-7.2,24.5,1.5,28.3,-0.03,MAT.pflaster);
+[[-60,-60,17.33,5.655],[17.33,-60,KT.x1,KT.y0],[17.33,KT.y1,KT.x1,5.655],[KT.x1,-60,80,5.655],[-60,5.655,0.415,7.155],[3.64,5.655,80,7.155],[-60,7.155,80,80]].forEach(function(q){(q[3]>GEL.y0?gplane:plane)(q[0],q[1],q[2],q[3],-0.06,MAT.gras);}); // Rasen, am Treppenloch ausgespart
+gplane(-7.2,2.9,0,24.5,-0.03,MAT.pflaster);          // Zufahrt und Hof
+gplane(-7.2,24.5,1.5,28.3,-0.03,MAT.pflaster);
 /* Terrasse wie auf den Fotos: breit in der Ecke am Kamin, läuft keilförmig an der Hausfront entlang bis zur Hausecke,
    von dort ein schmaler Streifen um den Giebel bis zum Streifen an der Südseite */
 (function(){var pts=[[6.74,8.57],[6.74,12.895],[8.57,12.895],[8.57,13.5],[9.0,13.5],[18.5,10.2],[18.5,8.57]];
@@ -364,7 +377,8 @@ plane(-7.2,24.5,1.5,28.3,-0.03,MAT.pflaster);
 /* Kelleraußentreppe am Ostgiebel (Kellerplan): Schacht 1,0 m breit vor der Südost-Ecke, Tür 1,01 x 2,06 m in den Abstellraum,
    Stufen von Süden her. Der Plan zeigt nur 6 Stufen, weil das Gelände dort abfällt; hier ist das Gelände eben,
    deshalb 12 Steigungen und der Antritt liegt 0,86 m vor der Hausecke. Hinuntergehen kann man nicht, der Schacht ist abgesperrt. */
-plane(17.33,-1.2,18.5,KT.y0,-0.03,MAT.kies); plane(17.33,KT.y1,18.5,8.57,-0.03,MAT.kies);         // schmaler Streifen um den Giebel
+plane(17.33,KT.y0-0.5,18.5,KT.y0,-0.03,MAT.kies); plane(18.5,KT.y0-0.5,19.0,KT.y1+0.17,-0.03,MAT.kies);   // Plattenreihe 50 cm vor dem Antritt und neben dem Schacht
+ plane(17.33,KT.y1,18.5,8.57,-0.03,MAT.kies);         // schmaler Streifen um den Giebel
 (function(){var n=12, rise=(-0.03-KT.z)/n, tr=0.26, yl=KT.y0+(n-1)*tr, i, y;
   for(i=1;i<n;i++) box(KT.x0,KT.y0+(i-1)*tr,KT.x1,KT.y0+i*tr,KT.z,-0.03-i*rise,MAT.concrete);            // Stufen
   box(17.18,KT.y0-0.17,18.5,KT.y0,KT.z,-0.031,MAT.concrete);                                            // Abschluss unter dem Antritt, sonst sieht man unter den Boden
@@ -559,17 +573,17 @@ auto(-5.05,-0.6,MAT.auto2); auto(-1.75,-0.4,MAT.auto1);
    Aus der Karte gemessen (Maßstab über die Hauslänge 17,33 m): Grenzen x = -7,8 und 40,6, y = -7,8, Straße ab y = 28,3.
    Hecken an der Straße und an der Zufahrt nach Foto, an den übrigen Grenzen angenommen. */
 var LOT=[-7.8,-7.8,40.6,28.3];
-box(1.5,27.3,LOT[2],28.2,0,2.1,MAT.hecke);                                           // hohe Hecke an der Straße, endet vor der Hofausfahrt
-box(-7.6,3.05,-6.95,LOT[3],0,0.3,MAT.concrete); box(-7.55,3.05,-7.0,LOT[3],0.3,1.1,MAT.hecke);   // flache Hecke auf Steinkante: Garage bis Straße
-box(LOT[0],LOT[1],-7.2,-3.94,0,2.1,MAT.hecke); box(LOT[0],LOT[1]-0.5,LOT[2],LOT[1]+0.4,0,2.4,MAT.hecke); box(LOT[2]-0.4,LOT[1],LOT[2]+0.5,LOT[3],0,1.8,MAT.hecke);
-box(1.2,13.6,2.6,16.5,0,1.9,MAT.hecke);
-plane(-60,LOT[3],90,30.0,-0.025,MAT.gehweg); plane(-60,30.0,90,36.5,-0.02,MAT.asphalt); plane(-60,36.5,90,38.2,-0.025,MAT.gehweg);   // Gehweg, Straße, Gehweg
+hbox(1.5,27.3,LOT[2],28.2,0,2.1,MAT.hecke);                                           // hohe Hecke an der Straße, endet vor der Hofausfahrt
+hbox(-7.6,3.05,-6.95,LOT[3],0,0.3,MAT.concrete); hbox(-7.55,3.05,-7.0,LOT[3],0.3,1.1,MAT.hecke,0);   // flache Hecke auf Steinkante: Garage bis Straße
+box(LOT[0],LOT[1],-7.2,-3.94,0,2.1,MAT.hecke); box(LOT[0],LOT[1]-0.5,LOT[2],LOT[1]+0.4,0,2.4,MAT.hecke); hbox(LOT[2]-0.4,LOT[1],LOT[2]+0.5,LOT[3],0,1.8,MAT.hecke);
+hbox(1.2,13.6,2.6,16.5,0,1.9,MAT.hecke);
+plane(-60,LOT[3],90,30.0,-0.025-GEL.D,MAT.gehweg); plane(-60,30.0,90,36.5,-0.02-GEL.D,MAT.asphalt); plane(-60,36.5,90,38.2,-0.025-GEL.D,MAT.gehweg);   // Gehweg, Straße, Gehweg
 /* Nadelbaum hinten auf dem Bauplatz (auf dem Gartenfoto rechts) */
-(function(x,y){cyl(x,y,0.16,0,1.2,MAT.stamm);for(var i=0;i<5;i++){var c=new THREE.Mesh(new THREE.ConeGeometry(2.3-i*0.4,2.2,9),MAT.tanne);c.position.set(x,1.6+i*1.25,-y);G.house.add(c);}})(37.0,22.5);
+(function(x,y){var g=gh(x,y);cyl(x,y,0.16,g-0.2,1.2+g,MAT.stamm);for(var i=0;i<5;i++){var c=new THREE.Mesh(new THREE.ConeGeometry(2.3-i*0.4,2.2,9),MAT.tanne);c.position.set(x,1.6+g+i*1.25,-y);G.house.add(c);}})(37.0,22.5);
 /* Apfelbaum an der Terrasse: kurzer dicker Stamm, schirmförmige Krone, Laub in Büscheln, ein paar Äpfel */
 (function(bx,by){
   var seed=7;function r(){seed=(seed*16807)%2147483647;return seed/2147483647;}
-  var grp=new THREE.Group();grp.position.set(bx,0,-by);G.house.add(grp);
+  var grp=new THREE.Group();grp.position.set(bx,gh(bx,by),-by);G.house.add(grp);
   var up=new THREE.Vector3(0,1,0);
   function ast(a,b,r0,r1){var d=new THREE.Vector3().subVectors(b,a),m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,d.length(),7),MAT.rinde);
     m.position.copy(a).addScaledVector(d,0.5);m.quaternion.setFromUnitVectors(up,d.clone().normalize());grp.add(m);}
@@ -745,7 +759,7 @@ function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;
     var v=2.3*dt,ca=Math.cos(P.a),sa=Math.sin(P.a);
     if(l>0.02){var mxs=(f*ca+s*sa)*v,mys=(f*sa-s*ca)*v,n=Math.ceil(Math.hypot(mxs,mys)/0.1)||1;for(var i=0;i<n;i++){P.x+=mxs/n;P.y+=mys/n;collide();}}
     P.x=Math.max(-20,Math.min(48,P.x));P.y=Math.max(-18,Math.min(40,P.y));
-    camera.position.set(P.x,EYE,-P.y);camera.rotation.set(P.pitch,P.a-Math.PI/2,0);
+    camera.position.set(P.x,EYE+gh(P.x,P.y),-P.y);camera.rotation.set(P.pitch,P.a-Math.PI/2,0);
   } else {
     var cp=Math.cos(orbit.ph),sp=Math.sin(orbit.ph);
     camera.position.set(orbit.tx+orbit.dist*cp*Math.sin(orbit.th),orbit.dist*sp,-orbit.ty+orbit.dist*cp*Math.cos(orbit.th));
@@ -795,7 +809,7 @@ if(EIGEN){
 }
 
 /* Für Prüfungen von außen */
-window.__haus={P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS};
+window.__haus={gh:gh,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS};
 </script>
 </body>
 </html>
