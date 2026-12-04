@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '1.1';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '1.2';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -244,21 +244,20 @@ wall(0,12.895,6.74,13.31,[W(1.9,4.8,0.85)],{ext:'N'});
 wall(0,0.415,0.415,12.895,[W(3.25,3.85,1.4,2.1),D(4.5,5.6,2.11,MAT.rahmen),{a:5.6,b:6.68,sill:0,head:2.11,k:'tor'}],{ext:'W'});
 /* Innenwände */
 wall(0.415,7.155,3.74,7.395);                                   // Wohnen | Treppe, 24 cm
-wall(3.74,7.155,4.65,7.395,[],{h:0.9});                          // Brüstung 90 cm laut Plan
 /* Glasfront Eingang | Essen wie auf dem Foto: rahmenlos, Deckenprofil, Tür 1,00 x 2,10 m mit Oberlicht,
-   schmales festes Seitenteil an der Wand, festes Feld vor der Treppe. Breite der Tür geschätzt. */
+   festes Feld vor der Treppe. Lage und Anschlag nach dem groben Grundriss (der zeigt, was gebaut ist). Breite der Tür geschätzt. */
 (function(){
-  var xg=3.69, ya=4.405, y1=4.65, y2=5.65, yb=7.155, hd=2.10, ht=H-0.07;
+  var xg=3.69, ya=4.405, y1=4.45, y2=5.45, yb=7.155, hd=2.10, ht=H-0.07;
   function gl(a,b,z0,z1){box(xg-0.006,a,xg+0.006,b,z0,z1,MAT.glas);}
   gl(ya,y1,0,ht); gl(y2,yb,0,ht); gl(y1,y2,hd,ht);
   box(xg-0.03,ya,xg+0.03,yb,ht,H,MAT.dunkel);                                        // Profil an der Decke
   box(xg-0.03,yb-0.03,xg+0.03,yb,0,ht,MAT.dunkel);                                   // Profil am Wandpfeiler
   [[y1,hd],[y2,hd],[y1,0.03],[y2,0.03]].forEach(function(b){box(xg-0.015,b[0]-0.06,xg+0.015,b[0]+0.06,b[1]-0.03,b[1]+0.03,MAT.schwarz);}); // Beschläge
   COL.push([3.64,ya,3.74,y1],[3.64,y2,3.74,yb]); MAPW.push([xg-0.04,ya,xg+0.04,y1,'g'],[xg-0.04,y2,xg+0.04,yb,'g']);
-  box(xg,y1-0.006,xg+1.0,y1+0.006,0.012,hd-0.006,MAT.glas);                           // Türflügel, ins Esszimmer geöffnet
-  box(xg+0.88,y1-0.03,xg+0.92,y1+0.03,0.95,1.25,MAT.chrom);                           // Griff
+  box(xg-1.0,y1-0.006,xg,y1+0.006,0.012,hd-0.006,MAT.glas);                           // Türflügel: Bänder an der Wandseite, in den Flur geöffnet (grober Grundriss)
+  box(xg-0.92,y1-0.03,xg-0.88,y1+0.03,0.95,1.25,MAT.chrom);                           // Griff
 })();
-wall(0.415,4.165,5.0,4.405,[D(0.95,1.71),D(2.45,3.21),D(3.93,4.815)]);
+wall(0.415,4.165,5.0,4.405,[D(1.15,1.91),D(2.63,3.515),D(3.93,4.815)]);   // WC, Garderobe (offen), Arbeiten
 wall(5.0,0.415,5.115,4.655);
 wall(5.115,4.415,9.3,4.655,[D(6.1,7.05),D(7.72,8.605)]);
 wall(7.515,0.415,7.615,4.415,[D(0.95,1.71)]);
@@ -444,7 +443,7 @@ tisch(2.1,0.5,3.85,1.25,0.74,MAT.holz); stuhl(2.95,1.6,Math.PI,MAT.schwarz,MAT.m
 box(0.415,0.6,0.8,2.7,0,2.0,MAT.holz); box(0.8,0.64,0.81,2.66,0.08,1.95,MAT.buecher); box(4.4,0.5,5.0,2.3,0,0.45,MAT.creme); box(4.8,0.5,5.0,2.3,0.45,0.85,MAT.creme);
 lampe(2.6,1.9,2.15);
 /* WC, Garderobe */
-wc(0.75,3.25,-Math.PI/2); box(1.5,3.7,1.925,4.1,0.72,0.85,MAT.weiss);
+wc(0.75,3.25,-Math.PI/2); box(1.5,2.95,1.925,3.35,0.72,0.85,MAT.weiss);
 box(2.05,2.95,3.62,3.0,1.7,1.73,MAT.chrom); [2.3,2.6,2.9,3.2].forEach(function(x,i){box(x,2.95,x+0.12,3.3,0.9,1.68,[MAT.blau,MAT.leder,MAT.dunkel,MAT.rot][i]);});
 box(2.05,3.6,2.5,4.15,0,0.9,MAT.holz);
 /* Terrasse */
