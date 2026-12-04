@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '1.8';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '1.9';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -356,22 +356,28 @@ plane(0,-1.2,17.33,0,-0.03,MAT.kies);
 /* ============ Dach (37 Grad, First beider Flügel gleich hoch) ============ */
 (function(){
   var zb=H+0.2, zr=zb+4.285*K, ov=0.3, ze=zb-ov*K;
-  function quad(a,b,c,d,mat){var g=new THREE.BufferGeometry();var v=[].concat(a,b,c,a,c,d);
+  function quad(a,b,c,d,mat,u0,v0){u0=u0||0;v0=v0||0;var g=new THREE.BufferGeometry();var v=[].concat(a,b,c,a,c,d);
     var p=[];for(var i=0;i<v.length;i+=3)p.push(v[i],v[i+2],-v[i+1]);
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
     var L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/2, Hh=Math.hypot(d[0]-a[0],d[1]-a[1],d[2]-a[2])/2;
-    g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,L,0,L,Hh,0,0,L,Hh,0,Hh],2));g.computeVertexNormals();
+    g.setAttribute('uv',new THREE.Float32BufferAttribute([u0,v0,u0+L,v0,u0+L,v0+Hh,u0,v0,u0+L,v0+Hh,u0,v0+Hh],2));g.computeVertexNormals();
     G.top.add(new THREE.Mesh(g,mat));}
   function tri(a,b,c,mat){var g=new THREE.BufferGeometry();var p=[a[0],a[2],-a[1],b[0],b[2],-b[1],c[0],c[2],-c[1]];
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,8.57,0,4.285,zr-zb],2));g.computeVertexNormals();
     var m=mat.clone();m.side=THREE.DoubleSide;G.top.add(new THREE.Mesh(g,m));}
   // Hauptdach, First in x-Richtung bei y=4,285
   quad([-ov,-ov,ze],[17.33+ov,-ov,ze],[17.33+ov,4.285,zr],[-ov,4.285,zr],MAT.dach);
-  quad([17.33+ov,8.57+ov,ze],[-ov,8.57+ov,ze],[-ov,4.285,zr],[17.33+ov,4.285,zr],MAT.dach);
+  /* Wo der Flügel anschließt, endet die Dachfläche auf der Wand (Kehle) statt mit Überstand:
+     sonst ragt die Traufkante als dunkler Strich unter die Decke von Wohnzimmer, Essen und Terrasse. */
+  var xk=8.57, yk=8.57, sv=Math.hypot(ov,ov*K)/2;
+  quad([17.33+ov,yk+ov,ze],[xk+ov,yk+ov,ze],[xk+ov,4.285,zr],[17.33+ov,4.285,zr],MAT.dach);
+  quad([xk+ov,yk,zb],[-ov,yk,zb],[-ov,4.285,zr],[xk+ov,4.285,zr],MAT.dach,(17.33-xk)/2,sv);
   tri([0,0,zb],[0,8.57,zb],[0,4.285,zr],MAT.klinker); tri([17.33,0,zb],[17.33,8.57,zb],[17.33,4.285,zr],MAT.klinker);
   // Flügeldach, 8,57 m breit, First in y-Richtung bei x=4,285, überdeckt die Terrasse am Kamin
   quad([-ov,13.31+ov,ze],[-ov,4.285,ze],[4.285,4.285,zr],[4.285,13.31+ov,zr],MAT.dach);
-  quad([8.57+ov,4.285,ze],[8.57+ov,13.31+ov,ze],[4.285,13.31+ov,zr],[4.285,4.285,zr],MAT.dach);
+  quad([xk,4.285,zb],[xk,yk+ov,zb],[4.285,yk+ov,zr],[4.285,4.285,zr],MAT.dach,0,sv);
+  quad([xk+ov,yk+ov,ze],[xk+ov,13.31+ov,ze],[4.285,13.31+ov,zr],[4.285,yk+ov,zr],MAT.dach,(yk+ov-4.285)/2,0);
+  quad([xk,yk,zb],[xk+ov,yk,zb],[xk+ov,yk+ov,ze],[xk,yk+ov,zb],MAT.dach);        // Ecke in der Kehle
   tri([0,13.31,zb],[8.57,13.31,zb],[4.285,13.31,zr],MAT.klinker);
   // Deckenplatte, Giebelfenster, Schornsteine
   var z1=H+0.01; box(0,0,17.33,5.655,z1,zb,MAT.putz,G.top); box(0,5.655,0.415,7.155,z1,zb,MAT.putz,G.top); box(3.64,5.655,17.33,7.155,z1,zb,MAT.putz,G.top);
@@ -380,8 +386,8 @@ plane(0,-1.2,17.33,0,-0.03,MAT.kies);
   box(3.4,13.3,5.0,13.36,zb+0.9,zb+2.1,MAT.rahmen,G.top);
   box(5.45,12.35,6.3,12.9,zb,zr+0.9,MAT.dunkel,G.top); box(12.85,6.1,13.45,6.65,zb,zr+0.9,MAT.dunkel,G.top);
   // Terrassendach von unten: Holzdecke, Pfosten laut Plan
-  plane(6.74,8.57,8.87,12.895,H-0.02,MAT.holzdecke,G.top,true);
-  cyl(8.72,12.75,0.075,0,H,MAT.dunkel); cyl(8.45,8.9,0.06,0,H,MAT.dunkel);
+  plane(6.74,8.57,8.87,12.895,H-0.035,MAT.holzdecke,G.top,true); plane(8.15,12.895,8.87,13.31,H-0.035,MAT.holzdecke,G.top,true);
+  cyl(8.72,12.75,0.075,0,H,MAT.dunkel);          // einzige Säule: rechts neben dem Außenkamin
   // Garage und Vordach
   box(-7.09,-4.04,0,3.15,2.45,2.7,MAT.dunkel,G.top); box(-7.09,3.15,0,5.9,2.5,2.7,MAT.dunkel,G.top);
   plane(-7.0,3.15,0,5.9,2.49,MAT.holzdecke,G.top,true);
@@ -589,9 +595,9 @@ function jump(x,y){P.x=x;P.y=y;collide();setMode('walk');}
 
 /* Neigen wie beim Rennspiel: Lage des Handys aus der Schwerkraft. Vor/zurück läuft, links/rechts dreht.
    Im Claude-Fenster ist der Bewegungssensor gesperrt, deshalb erscheint der Knopf nur, wenn die Seite eigenständig läuft. */
-var tilt={on:false,seen:false,zero:false,k:1,roll:0,pitch:0,r0:0,p0:0,n:0,keepP:false,note:false};
+var tilt={on:false,seen:false,zero:false,k:1,roll:0,pitch:0,r0:0,p0:0,n:0,keepP:false,keepR:false,note:false};
 /* Eichung der Vor-Zurück-Neigung wie im Rennspiel: Knopf „Eichen“ legt die Haltung für Stillstand fest und merkt sie sich.
-   Die Seitenneigung wird bei jedem Einschalten neu genommen. */
+   Die Seitenneigung wird nur beim Einschalten genommen, „Eichen“ lässt sie unberührt. */
 var EICH='haus.eich', eichP=null;
 try{var ev=localStorage.getItem(EICH);if(ev!==null&&ev!==''&&isFinite(parseFloat(ev)))eichP=parseFloat(ev);}catch(_){}
 var bTilt=document.getElementById('bTilt'),bZero=document.getElementById('bZero');
@@ -605,9 +611,9 @@ window.addEventListener('devicemotion',function(e){var g=e.accelerationIncluding
   var r=Math.atan2(-k*sx,Math.hypot(sy,gz))*180/Math.PI;      // Grad, rechts positiv
   var p=Math.atan2(k*gz,Math.abs(sy))*180/Math.PI;            // 0 = senkrecht gehalten, 90 = flach
   if(!tilt.seen||tilt.zero){tilt.roll=r;tilt.pitch=p;} else {tilt.roll+=(r-tilt.roll)*0.25;tilt.pitch+=(p-tilt.pitch)*0.25;}
-  if(tilt.zero){tilt.r0=r; if(tilt.keepP&&eichP!==null)tilt.p0=eichP; else {tilt.p0=p;eichP=p;try{localStorage.setItem(EICH,String(p));}catch(_){}}
-    tilt.zero=false;tilt.keepP=false;
-    if(tilt.note){tilt.note=false;say('Geeicht bei '+Math.round(tilt.p0)+'° Neigung: so steht man.<br>Weiter vor läuft, zurück geht rückwärts.',5000);}}
+  if(tilt.zero){if(!tilt.keepR)tilt.r0=r; if(tilt.keepP&&eichP!==null)tilt.p0=eichP; else {tilt.p0=p;eichP=p;try{localStorage.setItem(EICH,String(p));}catch(_){}}
+    tilt.zero=false;tilt.keepP=false;tilt.keepR=false;
+    if(tilt.note){tilt.note=false;say('Geeicht bei '+Math.round(tilt.p0)+'° Neigung: so steht man.<br>Weiter vor läuft, zurück geht rückwärts. Links/rechts bleibt wie es war.',5000);}}
   tilt.seen=true;tilt.n++;});
 function dz(d,dead,full){var m=Math.abs(d);return m<dead?0:(d<0?-1:1)*Math.min(1,(m-dead)/(full-dead));}
 function tiltSet(on){tilt.on=on;bTilt.classList.toggle('on',on);bTilt.textContent=on?'Neigen aus':'Neigen';bZero.style.display=on?'block':'none';
@@ -617,13 +623,13 @@ bTilt.addEventListener('click',function(){
   var ask=(typeof DeviceMotionEvent.requestPermission==='function')?DeviceMotionEvent.requestPermission():Promise.resolve('granted');
   ask.then(function(res){
     if(res!=='granted'){say('Neigen nicht möglich: Der Bewegungssensor ist für diese Seite gesperrt ('+res+').',6000);return;}
-    var n0=tilt.n;tilt.keepP=(eichP!==null);tilt.zero=true;tiltSet(true);
+    var n0=tilt.n;tilt.keepP=(eichP!==null);tilt.keepR=false;tilt.zero=true;tiltSet(true);
     say(eichP!==null?'Handy nach vorn neigen läuft, zur Seite neigen dreht.<br>Stillstand bei '+Math.round(eichP)+'° wie zuletzt geeicht. „Eichen“ setzt die Haltung neu.'
       :'Handy nach vorn neigen läuft, zur Seite neigen dreht.<br>Die jetzige Haltung ist geeicht. „Eichen“ setzt sie neu.',6500);
     setTimeout(function(){if(tilt.n===n0){tiltSet(false);say('Neigen nicht möglich: Der Sensor liefert keine Werte.',6000);}},1500);
   }).catch(function(err){say('Neigen nicht möglich: '+(err&&err.message?err.message:'Sensor gesperrt'),6000);});
 });
-bZero.addEventListener('click',function(){tilt.keepP=false;tilt.note=true;tilt.zero=true;});
+bZero.addEventListener('click',function(){tilt.keepP=false;tilt.keepR=true;tilt.note=true;tilt.zero=true;});
 
 var bView=document.getElementById('bView'),bFoto=document.getElementById('bFoto');
 function setMode(m){mode=m;G.top.visible=(m==='walk');bView.textContent=(m==='walk')?'Von oben':'Begehen';bView.classList.toggle('on',m==='top');
