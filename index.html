@@ -74,7 +74,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <div id="hint" class="pill">Links laufen, rechts über das Bild wischen zum Umsehen.<br>Karte antippen springt in den Raum.</div>
 <div id="btns">
   <button id="bFoto" type="button">Foto zum Raum</button>
-  <button id="bZero" type="button">Ruhelage setzen</button>
+  <button id="bZero" type="button">Eichen</button>
   <button id="bTilt" type="button">Neigen</button>
   <button id="bView" type="button">Von oben</button>
 </div>
@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '1.2';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '1.3';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -511,7 +511,11 @@ function jump(x,y){P.x=x;P.y=y;collide();setMode('walk');}
 
 /* Neigen wie beim Rennspiel: Lage des Handys aus der Schwerkraft. Vor/zurück läuft, links/rechts dreht.
    Im Claude-Fenster ist der Bewegungssensor gesperrt, deshalb erscheint der Knopf nur, wenn die Seite eigenständig läuft. */
-var tilt={on:false,seen:false,zero:false,k:1,roll:0,pitch:0,r0:0,p0:0,n:0};
+var tilt={on:false,seen:false,zero:false,k:1,roll:0,pitch:0,r0:0,p0:0,n:0,keepP:false,note:false};
+/* Eichung der Vor-Zurück-Neigung wie im Rennspiel: Knopf „Eichen“ legt die Haltung für Stillstand fest und merkt sie sich.
+   Die Seitenneigung wird bei jedem Einschalten neu genommen. */
+var EICH='haus.eich', eichP=null;
+try{var ev=localStorage.getItem(EICH);if(ev!==null&&ev!==''&&isFinite(parseFloat(ev)))eichP=parseFloat(ev);}catch(_){}
 var bTilt=document.getElementById('bTilt'),bZero=document.getElementById('bZero');
 var canTilt=(window.self===window.top)&&(typeof DeviceMotionEvent!=='undefined')&&window.matchMedia&&matchMedia('(pointer:coarse)').matches;
 if(canTilt)bTilt.style.display='block';
@@ -523,7 +527,9 @@ window.addEventListener('devicemotion',function(e){var g=e.accelerationIncluding
   var r=Math.atan2(-k*sx,Math.hypot(sy,gz))*180/Math.PI;      // Grad, rechts positiv
   var p=Math.atan2(k*gz,Math.abs(sy))*180/Math.PI;            // 0 = senkrecht gehalten, 90 = flach
   if(!tilt.seen||tilt.zero){tilt.roll=r;tilt.pitch=p;} else {tilt.roll+=(r-tilt.roll)*0.25;tilt.pitch+=(p-tilt.pitch)*0.25;}
-  if(tilt.zero){tilt.r0=r;tilt.p0=p;tilt.zero=false;}
+  if(tilt.zero){tilt.r0=r; if(tilt.keepP&&eichP!==null)tilt.p0=eichP; else {tilt.p0=p;eichP=p;try{localStorage.setItem(EICH,String(p));}catch(_){}}
+    tilt.zero=false;tilt.keepP=false;
+    if(tilt.note){tilt.note=false;say('Geeicht bei '+Math.round(tilt.p0)+'° Neigung: so steht man.<br>Weiter vor läuft, zurück geht rückwärts.',5000);}}
   tilt.seen=true;tilt.n++;});
 function dz(d,dead,full){var m=Math.abs(d);return m<dead?0:(d<0?-1:1)*Math.min(1,(m-dead)/(full-dead));}
 function tiltSet(on){tilt.on=on;bTilt.classList.toggle('on',on);bTilt.textContent=on?'Neigen aus':'Neigen';bZero.style.display=on?'block':'none';
@@ -533,12 +539,13 @@ bTilt.addEventListener('click',function(){
   var ask=(typeof DeviceMotionEvent.requestPermission==='function')?DeviceMotionEvent.requestPermission():Promise.resolve('granted');
   ask.then(function(res){
     if(res!=='granted'){say('Neigen nicht möglich: Der Bewegungssensor ist für diese Seite gesperrt ('+res+').',6000);return;}
-    var n0=tilt.n;tilt.zero=true;tiltSet(true);
-    say('Handy nach vorn neigen läuft, zur Seite neigen dreht.<br>Die jetzige Haltung ist die Ruhelage.',6000);
+    var n0=tilt.n;tilt.keepP=(eichP!==null);tilt.zero=true;tiltSet(true);
+    say(eichP!==null?'Handy nach vorn neigen läuft, zur Seite neigen dreht.<br>Stillstand bei '+Math.round(eichP)+'° wie zuletzt geeicht. „Eichen“ setzt die Haltung neu.'
+      :'Handy nach vorn neigen läuft, zur Seite neigen dreht.<br>Die jetzige Haltung ist geeicht. „Eichen“ setzt sie neu.',6500);
     setTimeout(function(){if(tilt.n===n0){tiltSet(false);say('Neigen nicht möglich: Der Sensor liefert keine Werte.',6000);}},1500);
   }).catch(function(err){say('Neigen nicht möglich: '+(err&&err.message?err.message:'Sensor gesperrt'),6000);});
 });
-bZero.addEventListener('click',function(){tilt.zero=true;say('Ruhelage neu gesetzt.',2000);});
+bZero.addEventListener('click',function(){tilt.keepP=false;tilt.note=true;tilt.zero=true;});
 
 var bView=document.getElementById('bView'),bFoto=document.getElementById('bFoto');
 function setMode(m){mode=m;G.top.visible=(m==='walk');bView.textContent=(m==='walk')?'Von oben':'Begehen';bView.classList.toggle('on',m==='top');
