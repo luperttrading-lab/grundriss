@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.0';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.1';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -379,7 +379,7 @@ plane(17.33,-1.2,18.5,KT.y0,-0.03,MAT.kies); plane(17.33,KT.y1,18.5,8.57,-0.03,M
   function gel(xa,ya2,xb,yb2){var L=Math.hypot(xb-xa,yb2-ya2), m=Math.max(1,Math.round(L/1.0)), j;
     for(j=0;j<=m;j++)cyl(xa+(xb-xa)*j/m,ya2+(yb2-ya2)*j/m,0.02,0.05,0.95,MAT.metall);
     [0.5,0.93].forEach(function(z){box(Math.min(xa,xb)-0.02,Math.min(ya2,yb2)-0.02,Math.max(xa,xb)+0.02,Math.max(ya2,yb2)+0.02,z,z+0.04,MAT.metall);});}
-  gel(18.42,KT.y0,18.42,KT.y1+0.09); gel(KT.x0,KT.y1+0.09,18.42,KT.y1+0.09); gel(17.26,KT.y0,17.26,-0.02);
+  gel(18.42,KT.y0,18.42,KT.y1+0.09); gel(KT.x0,KT.y1+0.09,18.42,KT.y1+0.09);
   COL.push([17.18,KT.y0-0.05,18.5,KT.y1+0.17]);
 })();
 plane(0,-1.2,17.33,0,-0.03,MAT.kies);
