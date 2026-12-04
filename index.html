@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.3';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.4';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -570,7 +570,14 @@ box(6.95,12.45,8.15,12.895,1.15,H,MAT.klinker); box(7.1,12.5,8.0,12.78,0.45,0.46
 feuer(7.55,12.64,0.46,0.75,false,0.66);
 cyl(8.35,11.25,0.6,0.7,0.74,MAT.weiss); cyl(8.35,11.25,0.05,0,0.7,MAT.metall);   // Tisch am Kamin, der Weg zur Terrassentür bleibt frei
 [0,1,2,3].forEach(function(i){var a=i*Math.PI/2+0.8;stuhl(8.35+Math.cos(a)*0.95,11.25+Math.sin(a)*0.95,a+Math.PI/2,MAT.metall,MAT.metall);});
-cyl(15.0,9.7,0.36,0.68,0.71,MAT.weiss); cyl(15.0,9.7,0.04,0,0.68,MAT.metall); stuhl(14.2,9.6,0,MAT.metall,MAT.metall); stuhl(15.8,9.6,Math.PI,MAT.metall,MAT.metall);   // zweiter Sitzplatz vor Kind II
+/* Sitzplatz an der Hauswand wie auf dem Terrassenfoto: zwei Stühle mit der Lehne zur Wand vor dem Fenster, kleiner Tisch dazwischen,
+   dicht am Haus; die Tür daneben bleibt frei. Gartenbank aus dem gleichen Material weiter Richtung Giebel (Lage geschätzt). */
+stuhl(11.56,9.08,-0.28,MAT.metall,MAT.metall); stuhl(12.62,9.08,0.28,MAT.metall,MAT.metall);
+cyl(12.09,8.98,0.27,0.54,0.57,MAT.metall); cyl(12.09,8.98,0.03,0,0.54,MAT.metall); cyl(12.09,8.98,0.16,0,0.02,MAT.metall);
+(function(xm,w){var x0=xm-w/2,x1=xm+w/2,ya=8.80,yb=9.26,m=MAT.metall;
+  box(x0,ya,x1,yb,0.42,0.47,m); box(x0,ya-0.02,x1,ya+0.03,0.47,0.93,m);                       // Sitz, Lehne zur Wand
+  [x0,x1-0.04].forEach(function(x){box(x,ya,x+0.04,ya+0.04,0,0.47,m); box(x,yb-0.04,x+0.04,yb,0,0.66,m); box(x,ya,x+0.04,yb,0.62,0.66,m);});  // Beine, Armlehnen
+})(15.17,1.25);
 /* Garage: zwei Autos */
 function auto(x,y,mat){box(x-0.9,y-2.15,x+0.9,y+2.15,0.25,0.85,mat);box(x-0.8,y-1.2,x+0.8,y+0.9,0.85,1.38,mat);box(x-0.82,y-1.22,x+0.82,y+0.92,0.9,1.3,MAT.glas);
   [[-0.92,-1.4],[0.72,-1.4],[-0.92,1.3],[0.72,1.3]].forEach(function(p){var c=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.2,16),MAT.schwarz);c.rotation.z=Math.PI/2;c.position.set(x+p[0]+0.1,0.3,-(y+p[1]));G.house.add(c);});}
