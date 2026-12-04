@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '1.5';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '1.6';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -116,7 +116,7 @@ var ROOMS=[
  {id:'kind2',name:'Kind II',area:12.89,floor:'carpet',r:[[12.9,4.655,16.915,6.655],[13.515,6.655,16.915,8.155]]},
  {id:'garage',name:'Garage',area:42.38,floor:'concrete',r:[[-6.75,-3.70,-0.24,2.81]]},
  {id:'vordach',name:'Eingang unter dem Vordach',area:0,floor:null,r:[[-6.99,3.05,0,5.8]]},
- {id:'terrasse',name:'Terrasse',area:0,floor:null,r:[[6.74,8.57,12.6,13.31]]}
+ {id:'terrasse',name:'Terrasse',area:0,floor:null,r:[[6.74,8.57,12.6,13.31],[12.6,8.57,18.5,10.6]]}
 ];
 var GARTEN={id:'garten',name:'Garten',area:0};
 
@@ -341,8 +341,13 @@ ROOMS.forEach(function(R){ R.r.forEach(function(q){
 [[-60,-60,80,5.655],[-60,5.655,0.415,7.155],[3.64,5.655,80,7.155],[-60,7.155,80,80]].forEach(function(q){plane(q[0],q[1],q[2],q[3],-0.06,MAT.gras);}); // Rasen, am Treppenloch ausgespart
 plane(-7.2,2.9,0,24.5,-0.03,MAT.pflaster);          // Zufahrt und Hof
 plane(-7.2,24.5,1.5,28.3,-0.03,MAT.pflaster);
-plane(6.74,8.57,12.6,13.6,-0.03,MAT.kies);           // Terrasse
-plane(0,-1.2,17.33,0,-0.04,MAT.kies);
+/* Terrasse wie auf den Fotos: breit in der Ecke am Kamin, läuft keilförmig an der Hausfront entlang bis zur Hausecke,
+   von dort ein schmaler Streifen um den Giebel bis zum Streifen an der Südseite */
+(function(){var pts=[[6.74,8.57],[6.74,12.895],[8.57,12.895],[8.57,13.5],[9.0,13.5],[18.5,10.2],[18.5,8.57]];
+  var sh=new THREE.Shape();pts.forEach(function(q,i){if(i)sh.lineTo(q[0],q[1]);else sh.moveTo(q[0],q[1]);});
+  var m=new THREE.Mesh(new THREE.ShapeGeometry(sh),MAT.kies);m.rotation.x=-Math.PI/2;m.position.y=-0.03;G.house.add(m);})();
+plane(17.33,-1.2,18.5,8.57,-0.03,MAT.kies);         // schmaler Streifen um den Giebel
+plane(0,-1.2,17.33,0,-0.03,MAT.kies);
 [[-0.02,-0.02,17.35,5.655],[-0.02,5.655,0.415,7.155],[3.64,5.655,17.35,7.155],[-0.02,7.155,17.35,8.59],[-0.02,8.55,6.76,13.33]].forEach(function(q){box(q[0],q[1],q[2],q[3],-0.45,-0.012,MAT.schwarz);}); // Sockel
 
 /* ============ Dach (37 Grad, First beider Flügel gleich hoch) ============ */
@@ -491,6 +496,7 @@ box(6.95,12.45,8.15,12.895,1.15,H,MAT.klinker); box(7.1,12.5,8.0,12.78,0.45,0.46
 feuer(7.55,12.64,0.46,0.75,false,0.66);
 cyl(7.9,10.4,0.6,0.7,0.74,MAT.weiss); cyl(7.9,10.4,0.05,0,0.7,MAT.metall);
 [0,1,2,3].forEach(function(i){var a=i*Math.PI/2+0.8;stuhl(7.9+Math.cos(a)*0.95,10.4+Math.sin(a)*0.95,a+Math.PI/2,MAT.metall,MAT.metall);});
+cyl(15.0,9.7,0.36,0.68,0.71,MAT.weiss); cyl(15.0,9.7,0.04,0,0.68,MAT.metall); stuhl(14.2,9.6,0,MAT.metall,MAT.metall); stuhl(15.8,9.6,Math.PI,MAT.metall,MAT.metall);   // zweiter Sitzplatz vor Kind II
 /* Garage: zwei Autos */
 function auto(x,y,mat){box(x-0.9,y-2.15,x+0.9,y+2.15,0.25,0.85,mat);box(x-0.8,y-1.2,x+0.8,y+0.9,0.85,1.38,mat);box(x-0.82,y-1.22,x+0.82,y+0.92,0.9,1.3,MAT.glas);
   [[-0.92,-1.4],[0.72,-1.4],[-0.92,1.3],[0.72,1.3]].forEach(function(p){var c=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.2,16),MAT.schwarz);c.rotation.z=Math.PI/2;c.position.set(x+p[0]+0.1,0.3,-(y+p[1]));G.house.add(c);});}
