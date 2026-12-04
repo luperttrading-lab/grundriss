@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '1.3';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '1.4';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -190,6 +190,25 @@ function plane(x0,y0,x1,y1,z,mat,grp,down){
   var cx=(x0+x1)/2,cy=(y0+y1)/2;for(var i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+cx)/s,(p.getY(i)+cy)/s);
   var m=new THREE.Mesh(geo,mat);m.rotation.x=down?Math.PI/2:-Math.PI/2;m.position.set(cx,z,-cy);(grp||G.house).add(m);return m;
 }
+
+/* Feuer: Scheite, Glut und flackernde Flammen. Innen brennt es, wenn man im Haus ist, außen, wenn man draußen ist. */
+var FIRES=[];
+function feuer(x,y,z,w,innen){
+  var g=new THREE.Group(); g.position.set(x,z,-y); G.house.add(g);
+  [-1,1].forEach(function(sg){var m=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.04,w*0.85,8),MAT.stamm);m.rotation.z=Math.PI/2;m.rotation.y=sg*0.3;m.position.set(0,0.04,sg*0.05);g.add(m);});
+  var hot=new THREE.Group(); g.add(hot);
+  var glut=new THREE.Mesh(new THREE.BoxGeometry(w*0.75,0.03,0.2),new THREE.MeshBasicMaterial({color:0xff5a1a}));glut.position.y=0.02;hot.add(glut);
+  var fl=[],cols=[0xff5a14,0xff8a2a,0xffb43a,0xffd866];
+  for(var i=0;i<7;i++){var t=i/6-0.5,h=0.2+0.2*(1-Math.abs(t)*1.6)+(i%2)*0.05;
+    var m=new THREE.Mesh(new THREE.ConeGeometry(0.055+0.02*(i%3),h,7),new THREE.MeshBasicMaterial({color:cols[(i*3)%4],transparent:true,opacity:0.92}));
+    m.position.set(t*w*0.72,0.05+h/2,(i%2?0.04:-0.03));m.userData={h:h,ph:i*1.7,x:m.position.x};hot.add(m);fl.push(m);}
+  var li=new THREE.PointLight(0xff9a45,0,4.5,2);li.position.set(0,0.3,0.35);g.add(li);
+  FIRES.push({hot:hot,fl:fl,li:li,innen:innen});
+}
+function feuerTick(t,imHaus,alle){FIRES.forEach(function(F){var an=alle||(F.innen===imHaus);F.hot.visible=an;if(!an){F.li.intensity=0;return;}
+  F.fl.forEach(function(m){var u=m.userData,sc=0.78+0.22*Math.sin(t*9+u.ph)+0.14*Math.sin(t*23+u.ph*2.3);
+    m.scale.set(0.85+0.15*Math.sin(t*13+u.ph),sc,1);m.position.y=0.05+u.h*sc/2;m.position.x=u.x+0.012*Math.sin(t*7+u.ph);});
+  F.li.intensity=0.8+0.2*Math.sin(t*11)+0.12*Math.sin(t*29);});}
 
 /* ============ Wände ============ */
 var COL=[];   // Kollisionsrechtecke [x0,y0,x1,y1]
@@ -303,7 +322,7 @@ ROOMS.forEach(function(R){ R.r.forEach(function(q){
 /* Gelände */
 [[-60,-60,80,5.655],[-60,5.655,0.415,7.155],[3.64,5.655,80,7.155],[-60,7.155,80,80]].forEach(function(q){plane(q[0],q[1],q[2],q[3],-0.06,MAT.gras);}); // Rasen, am Treppenloch ausgespart
 plane(-7.2,2.9,0,22,-0.03,MAT.pflaster);            // Zufahrt und Hof
-plane(-7.2,22,3,40,-0.03,MAT.pflaster);
+plane(-7.2,22,1.5,40,-0.03,MAT.pflaster);
 plane(6.74,8.57,12.6,13.6,-0.03,MAT.kies);           // Terrasse
 plane(0,-1.2,17.33,0,-0.04,MAT.kies);
 [[-0.02,-0.02,17.35,5.655],[-0.02,5.655,0.415,7.155],[3.64,5.655,17.35,7.155],[-0.02,7.155,17.35,8.59],[-0.02,8.55,6.76,13.33]].forEach(function(q){box(q[0],q[1],q[2],q[3],-0.45,-0.012,MAT.schwarz);}); // Sockel
@@ -373,7 +392,9 @@ cyl(2.85,10.9,0.55,0.4,0.46,MAT.holz); cyl(2.85,10.9,0.12,0,0.4,MAT.holz);      
 sessel(2.4,9.55,0.15,MAT.creme,MAT.holz); sessel(3.5,9.5,-0.15,MAT.creme,MAT.holz);
 sessel(4.75,11.75,Math.PI/2+0.5,MAT.leder,MAT.leder,0.8); cyl(4.2,11.1,0.28,0.05,0.38,MAT.leder);       // Ledersessel mit Hocker
 box(5.3,11.55,6.325,12.4,0,0.4,MAT.weiss); box(5.3,11.55,6.325,12.4,1.0,H,MAT.putz);                     // Kamin
-box(5.36,11.62,6.32,12.4,0.4,1.0,MAT.schwarz); box(5.3,11.55,5.36,12.4,0.4,1.0,MAT.weiss); box(5.5,11.56,6.1,11.6,0.42,0.6,MAT.feuer);
+box(5.36,12.0,6.32,12.4,0.4,1.0,MAT.schwarz); box(5.3,11.55,5.36,12.4,0.4,1.0,MAT.weiss);
+box(5.36,11.56,6.32,12.0,0.4,0.41,MAT.schwarz); box(5.36,11.56,6.32,12.0,0.99,1.0,MAT.schwarz); box(6.3,11.56,6.32,12.0,0.41,0.99,MAT.schwarz); box(5.36,11.56,5.38,12.0,0.41,0.99,MAT.schwarz);
+feuer(5.84,11.8,0.41,0.8,true);
 cyl(1.25,9.3,0.16,0,0.03,MAT.holz); cyl(1.25,9.3,0.02,0,1.7,MAT.holz); cyl(1.1,9.3,0.16,1.55,1.75,MAT.lampe,null,0.12); cyl(1.42,9.38,0.16,1.4,1.6,MAT.lampe,null,0.12); // Stehlampe
 box(4.55,12.86,5.25,12.88,1.2,1.8,MAT.kachel);                                                           // Bild
 /* Essen */
@@ -447,8 +468,9 @@ wc(0.75,3.25,-Math.PI/2); box(1.5,2.95,1.925,3.35,0.72,0.85,MAT.weiss);
 box(2.05,2.95,3.62,3.0,1.7,1.73,MAT.chrom); [2.3,2.6,2.9,3.2].forEach(function(x,i){box(x,2.95,x+0.12,3.3,0.9,1.68,[MAT.blau,MAT.leder,MAT.dunkel,MAT.rot][i]);});
 box(2.05,3.6,2.5,4.15,0,0.9,MAT.holz);
 /* Terrasse */
-box(6.95,12.5,8.15,12.895,0,0.45,MAT.klinker); box(7.1,12.5,8.0,12.89,0.45,1.15,MAT.schwarz); box(6.95,12.5,7.1,12.895,0.45,1.15,MAT.klinker); box(8.0,12.5,8.15,12.895,0.45,1.15,MAT.klinker);
-box(6.95,12.45,8.15,12.895,1.15,H,MAT.klinker); box(7.25,12.52,7.85,12.56,0.47,0.7,MAT.feuer);
+box(6.95,12.5,8.15,12.895,0,0.45,MAT.klinker); box(7.1,12.78,8.0,12.89,0.45,1.15,MAT.schwarz); box(6.95,12.5,7.1,12.895,0.45,1.15,MAT.klinker); box(8.0,12.5,8.15,12.895,0.45,1.15,MAT.klinker);
+box(6.95,12.45,8.15,12.895,1.15,H,MAT.klinker); box(7.1,12.5,8.0,12.78,0.45,0.46,MAT.schwarz); box(7.1,12.5,8.0,12.78,1.14,1.15,MAT.schwarz); box(7.1,12.5,7.12,12.78,0.46,1.14,MAT.schwarz); box(7.98,12.5,8.0,12.78,0.46,1.14,MAT.schwarz);
+feuer(7.55,12.64,0.46,0.75,false);
 cyl(7.9,10.4,0.6,0.7,0.74,MAT.weiss); cyl(7.9,10.4,0.05,0,0.7,MAT.metall);
 [0,1,2,3].forEach(function(i){var a=i*Math.PI/2+0.8;stuhl(7.9+Math.cos(a)*0.95,10.4+Math.sin(a)*0.95,a+Math.PI/2,MAT.metall,MAT.metall);});
 /* Garage: zwei Autos */
@@ -456,7 +478,9 @@ function auto(x,y,mat){box(x-0.9,y-2.15,x+0.9,y+2.15,0.25,0.85,mat);box(x-0.8,y-
   [[-0.92,-1.4],[0.72,-1.4],[-0.92,1.3],[0.72,1.3]].forEach(function(p){var c=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.2,16),MAT.schwarz);c.rotation.z=Math.PI/2;c.position.set(x+p[0]+0.1,0.3,-(y+p[1]));G.house.add(c);});}
 auto(-5.05,-0.6,MAT.auto2); auto(-1.75,-0.4,MAT.auto1);
 /* Garten: Hecken und der alte Baum an der Terrasse */
-box(-9,24,22,25,0,2.1,MAT.hecke); box(22,-12,23,25,0,2.1,MAT.hecke); box(-9,-12,22,-11,0,2.1,MAT.hecke); box(-9.2,-12,-8.2,3,0,2.1,MAT.hecke); box(1.2,13.6,2.6,16.5,0,1.9,MAT.hecke);
+box(1.5,24,22,25,0,2.1,MAT.hecke); box(22,-12,23,25,0,2.1,MAT.hecke);   // vordere Hecke endet vor der Hofausfahrt
+box(-7.6,3.05,-6.95,25,0,0.3,MAT.concrete); box(-7.55,3.05,-7.0,25,0.3,1.1,MAT.hecke);   // flache Hecke auf Steinkante: Verlängerung der Garage bis zur Straße
+ box(-9,-12,22,-11,0,2.1,MAT.hecke); box(-9.2,-12,-8.2,3,0,2.1,MAT.hecke); box(1.2,13.6,2.6,16.5,0,1.9,MAT.hecke);
 cyl(12.5,15.5,0.28,0,2.2,MAT.stamm,null,0.2);
 (function(){for(var i=0;i<9;i++){var a=i*0.7;var g=new THREE.CylinderGeometry(0.03,0.1,2.6,6);var m=new THREE.Mesh(g,MAT.stamm);m.position.set(12.5+Math.cos(a)*0.9,2.9+((i%3)*0.25),-(15.5+Math.sin(a)*0.9));m.rotation.z=Math.cos(a)*-0.95;m.rotation.x=Math.sin(a)*-0.95;G.house.add(m);}})();
 
@@ -600,6 +624,7 @@ function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;
     camera.lookAt(orbit.tx,0.5,-orbit.ty);
   }
   var R=roomAt(P.x,P.y);
+  feuerTick(now/1000,R!==GARTEN&&R.id!=='terrasse'&&R.id!=='vordach'&&R.id!=='garage',mode==='top');
   if(R!==curRoom){curRoom=R;rname.textContent=R.name;
     rinfo.textContent=R.area?fmt(R.area)+' laut Bauplan':(R.id==='garten'?'Grundstück 1.711 m²':(R.id==='treppe'?'15 Steigungen nach oben, 13 in den Keller':'außen'));
     bFoto.style.display=R.fotos?'block':'none';bFoto.textContent=R.fotos&&R.fotos.length>1?'Fotos zum Raum ('+R.fotos.length+')':'Foto zum Raum';}
