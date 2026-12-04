@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '1.0';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '1.1';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -245,7 +245,19 @@ wall(0,0.415,0.415,12.895,[W(3.25,3.85,1.4,2.1),D(4.5,5.6,2.11,MAT.rahmen),{a:5.
 /* Innenwände */
 wall(0.415,7.155,3.74,7.395);                                   // Wohnen | Treppe, 24 cm
 wall(3.74,7.155,4.65,7.395,[],{h:0.9});                          // Brüstung 90 cm laut Plan
-wall(3.64,4.405,3.74,7.155,[D(4.55,5.45,2.11,MAT.metall)],{mat:MAT.glas}); // Glaswand Eingang | Essen
+/* Glasfront Eingang | Essen wie auf dem Foto: rahmenlos, Deckenprofil, Tür 1,00 x 2,10 m mit Oberlicht,
+   schmales festes Seitenteil an der Wand, festes Feld vor der Treppe. Breite der Tür geschätzt. */
+(function(){
+  var xg=3.69, ya=4.405, y1=4.65, y2=5.65, yb=7.155, hd=2.10, ht=H-0.07;
+  function gl(a,b,z0,z1){box(xg-0.006,a,xg+0.006,b,z0,z1,MAT.glas);}
+  gl(ya,y1,0,ht); gl(y2,yb,0,ht); gl(y1,y2,hd,ht);
+  box(xg-0.03,ya,xg+0.03,yb,ht,H,MAT.dunkel);                                        // Profil an der Decke
+  box(xg-0.03,yb-0.03,xg+0.03,yb,0,ht,MAT.dunkel);                                   // Profil am Wandpfeiler
+  [[y1,hd],[y2,hd],[y1,0.03],[y2,0.03]].forEach(function(b){box(xg-0.015,b[0]-0.06,xg+0.015,b[0]+0.06,b[1]-0.03,b[1]+0.03,MAT.schwarz);}); // Beschläge
+  COL.push([3.64,ya,3.74,y1],[3.64,y2,3.74,yb]); MAPW.push([xg-0.04,ya,xg+0.04,y1,'g'],[xg-0.04,y2,xg+0.04,yb,'g']);
+  box(xg,y1-0.006,xg+1.0,y1+0.006,0.012,hd-0.006,MAT.glas);                           // Türflügel, ins Esszimmer geöffnet
+  box(xg+0.88,y1-0.03,xg+0.92,y1+0.03,0.95,1.25,MAT.chrom);                           // Griff
+})();
 wall(0.415,4.165,5.0,4.405,[D(0.95,1.71),D(2.45,3.21),D(3.93,4.815)]);
 wall(5.0,0.415,5.115,4.655);
 wall(5.115,4.415,9.3,4.655,[D(6.1,7.05),D(7.72,8.605)]);
@@ -395,8 +407,10 @@ lampe(1.8,5.0,2.05);
   for(i=0;i<12;i++) stufe(pt((i+0.5)/13),-(i+1)*0.184);       // 13 Steigungen 18,4 cm in den Keller, Antritt an der Glaswand
   var zk=-13*0.184;                                            // Kellerboden
   box(0.415,5.655,3.64,7.155,zk-0.1,zk,MAT.concrete);
-  box(0.365,5.655,0.415,7.155,zk,-0.006,MAT.putz); box(3.64,5.655,3.69,7.155,zk,-0.006,MAT.putz);
-  box(0.365,7.155,3.69,7.205,zk,-0.006,MAT.putz); box(0.365,5.605,3.69,5.655,zk,-0.006,MAT.putz);
+  // Schachtwände 1 cm innerhalb des Lochs: so liegt keine Fläche deckungsgleich mit Sockel oder Bodenplatte (sonst flackert es)
+  var e=0.01;
+  box(0.415,5.655,0.415+e,7.155,zk,0,MAT.putz); box(3.64-e,5.655,3.64,7.155,zk,0,MAT.putz);
+  box(0.415+e,7.155-e,3.64-e,7.155,zk,0,MAT.putz); box(0.415+e,5.655,3.64-e,5.655+e,zk,0,MAT.putz);
   box(1.3,5.61,2.75,5.65,0.86,0.9,MAT.metall); for(var x=1.32;x<2.75;x+=0.13)box(x,5.62,x+0.015,5.64,0,0.86,MAT.metall); // Geländer zum Flur
 })();
 /* Küche: zwei Zeilen in Eiche wie auf dem Foto */
