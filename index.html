@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '1.9';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.0';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -168,6 +168,7 @@ var MAT={
  dach:M(0xffffff,T.dach,{side:THREE.DoubleSide}), buecher:M(0xffffff,T.buecher), teppich:M(0xffffff,T.teppich), teppich2:M(0xd9c8a6,T.teppich),
  hecke:M(0x2f4d27), stamm:M(0x4a3a2c), feuer:new THREE.MeshBasicMaterial({color:0xff8a2a}), schwarz:M(0x17191b), asphalt:M(0x4a4b4f), gehweg:M(0x9c9b97), tanne:M(0x2b4a2c,null,{flatShading:true}), rinde:M(0x4f4034,null,{flatShading:true}),
  glas:new THREE.MeshBasicMaterial({color:0xbfe0ee,transparent:true,opacity:0.22,side:THREE.DoubleSide,depthWrite:false}),
+ scheibe:M(0x35434d), schiefer:M(0x555b63), kellerwand:M(0x7b4e3f),
  lampe:new THREE.MeshBasicMaterial({color:0xfff3d0}), auto1:M(0x2f5d57), auto2:M(0x23262b), tor:M(0x6e3f2b), bett:M(0xdcd5c6), decke2:M(0xb0453c), blau:M(0x47698a), kachel:M(0xb5762c)
 };
 var SC={}; SC[MAT.klinker.uuid]=1.0; SC[MAT.terra.uuid]=1.2; SC[MAT.bath.uuid]=0.6; SC[MAT.holzdecke.uuid]=1.2; SC[MAT.pflaster.uuid]=0.8;
@@ -240,11 +241,21 @@ function wall(x0,y0,x1,y1,ops,o){
   function seg(a,b,z0,z1,m,noCol){ if(b-a<1e-4||z1-z0<1e-4)return;
     var r=alongX?[a,y0,b,y1]:[x0,a,x1,b];
     if(o.ext){ // Außenwand: 11,5 cm Klinker außen, Rest Putz
-      var t=0.115;
-      if(o.ext==='S'){box(r[0],r[1],r[2],r[1]+t,z0,z1,MAT.klinker);box(r[0],r[1]+t,r[2],r[3],z0,z1,m);}
-      else if(o.ext==='N'){box(r[0],r[3]-t,r[2],r[3],z0,z1,MAT.klinker);box(r[0],r[1],r[2],r[3]-t,z0,z1,m);}
-      else if(o.ext==='W'){box(r[0],r[1],r[0]+t,r[3],z0,z1,MAT.klinker);box(r[0]+t,r[1],r[2],r[3],z0,z1,m);}
-      else {box(r[2]-t,r[1],r[2],r[3],z0,z1,MAT.klinker);box(r[0],r[1],r[2]-t,r[3],z0,z1,m);}
+      var t=0.115, k, pz, i0=alongX?0:1, i1=alongX?2:3, q;
+      function bx(c,mm){ if(c[i1]-c[i0]>1e-4) box(c[0],c[1],c[2],c[3],z0,z1,mm); }
+      if(o.ext==='S'){k=[r[0],r[1],r[2],r[1]+t];pz=[r[0],r[1]+t,r[2],r[3]];}
+      else if(o.ext==='N'){k=[r[0],r[3]-t,r[2],r[3]];pz=[r[0],r[1],r[2],r[3]-t];}
+      else if(o.ext==='W'){k=[r[0],r[1],r[0]+t,r[3]];pz=[r[0]+t,r[1],r[2],r[3]];}
+      else {k=[r[2]-t,r[1],r[2],r[3]];pz=[r[0],r[1],r[2]-t,r[3]];}
+      // freies Wandende an einer Hausecke: Klinker läuft um die Ecke, sonst zeigt die Stirnseite einen hellen Putzstreifen
+      if(o.capA&&a-A<1e-6){q=pz.slice();q[i1]=q[i0]+t;bx(q,MAT.klinker);pz[i0]+=t;}
+      if(o.capB&&B-b<1e-6){q=pz.slice();q[i0]=q[i1]-t;bx(q,MAT.klinker);pz[i1]-=t;}
+      bx(pz,m);
+      // kl = Abschnitt, der wirklich außen liegt; davor und dahinter steckt die Wand im Haus und bleibt Putz
+      if(o.kl){var c0=Math.max(k[i0],o.kl[0]),c1=Math.min(k[i1],o.kl[1]);
+        q=k.slice();q[i1]=Math.min(k[i1],c0);bx(q,m); q=k.slice();q[i0]=Math.max(k[i0],c1);bx(q,m);
+        q=k.slice();q[i0]=c0;q[i1]=c1;bx(q,MAT.klinker);
+      } else bx(k,MAT.klinker);
     } else box(r[0],r[1],r[2],r[3],z0,z1,m);
   }
   function col(a,b){ if(b-a<1e-4)return; var r=alongX?[a,y0,b,y1]:[x0,a,x1,b]; COL.push(r); }
@@ -275,11 +286,11 @@ var W=function(a,b,sill,head){return {a:a,b:b,sill:sill,head:head||2.26,k:'fenst
 var D=function(a,b,head,fm){return {a:a,b:b,head:head||2.11,k:'tuer',fm:fm};};
 
 /* Außenwände 41,5 cm */
-wall(0,0,17.33,0.415,[W(2.22,3.73,0.75),W(5.25,6.24,1.375),D(6.35,7.345,2.26,MAT.rahmen),W(8.73,9.74,0.75),W(10.56,11.57,0.75),W(13.92,15.93,0.75)],{ext:'S'});
+wall(0,0,17.33,0.415,[W(2.22,3.73,0.75),W(5.25,6.24,1.375),D(6.35,7.345,2.26,MAT.rahmen),W(8.73,9.74,0.75),W(10.56,11.57,0.75),W(13.92,15.93,0.75)],{ext:'S',capA:true,capB:true});
 wall(16.915,0.415,17.33,8.155,[],{ext:'E'});
-wall(6.74,8.155,17.33,8.57,[W(7.6,8.9,0.875),D(10.27,11.27,2.26,MAT.rahmen),W(11.27,12.53,0.875),W(14.55,15.8,0.875),D(15.8,16.8,2.26,MAT.rahmen)],{ext:'N'});
-wall(6.325,8.155,6.74,12.895,[D(8.75,10.0,2.26,MAT.rahmen),{a:10.0,b:11.26,sill:0,head:2.26,k:'fest'}],{ext:'E'});
-wall(0,12.895,6.74,13.31,[W(1.9,4.8,0.85)],{ext:'N'});
+wall(6.74,8.155,17.33,8.57,[W(7.6,8.9,0.875),D(10.27,11.27,2.26,MAT.rahmen),W(11.27,12.53,0.875),W(14.55,15.8,0.875),D(15.8,16.8,2.26,MAT.rahmen)],{ext:'N',capB:true});
+wall(6.325,8.155,6.74,12.895,[D(8.75,10.0,2.26,MAT.rahmen),{a:10.0,b:11.26,sill:0,head:2.26,k:'fest'}],{ext:'E',kl:[8.57,12.895]});
+wall(0,12.895,6.74,13.31,[W(1.9,4.8,0.85)],{ext:'N',capA:true});
 wall(0,0.415,0.415,12.895,[W(3.25,3.85,1.4,2.1),D(4.5,5.6,2.11,MAT.rahmen),{a:5.6,b:6.68,sill:0,head:2.11,k:'tor'}],{ext:'W'});
 /* Innenwände */
 wall(0.415,7.155,3.74,7.395);                                   // Wohnen | Treppe, 24 cm
@@ -341,7 +352,8 @@ ROOMS.forEach(function(R){ R.r.forEach(function(q){
     plane(q[0]-0.06,q[1]-0.06,q[2]+0.06,q[3]+0.06,holz?H-0.03:H,holz?MAT.holzdecke:MAT.decke,G.top,true); }
 });});
 /* Gelände */
-[[-60,-60,80,5.655],[-60,5.655,0.415,7.155],[3.64,5.655,80,7.155],[-60,7.155,80,80]].forEach(function(q){plane(q[0],q[1],q[2],q[3],-0.06,MAT.gras);}); // Rasen, am Treppenloch ausgespart
+var KT={x0:17.35,x1:18.33,y0:-0.86,y1:3.63,z:-2.30};
+[[-60,-60,17.33,5.655],[17.33,-60,KT.x1,KT.y0],[17.33,KT.y1,KT.x1,5.655],[KT.x1,-60,80,5.655],[-60,5.655,0.415,7.155],[3.64,5.655,80,7.155],[-60,7.155,80,80]].forEach(function(q){plane(q[0],q[1],q[2],q[3],-0.06,MAT.gras);}); // Rasen, am Treppenloch ausgespart
 plane(-7.2,2.9,0,24.5,-0.03,MAT.pflaster);          // Zufahrt und Hof
 plane(-7.2,24.5,1.5,28.3,-0.03,MAT.pflaster);
 /* Terrasse wie auf den Fotos: breit in der Ecke am Kamin, läuft keilförmig an der Hausfront entlang bis zur Hausecke,
@@ -349,7 +361,27 @@ plane(-7.2,24.5,1.5,28.3,-0.03,MAT.pflaster);
 (function(){var pts=[[6.74,8.57],[6.74,12.895],[8.57,12.895],[8.57,13.5],[9.0,13.5],[18.5,10.2],[18.5,8.57]];
   var sh=new THREE.Shape();pts.forEach(function(q,i){if(i)sh.lineTo(q[0],q[1]);else sh.moveTo(q[0],q[1]);});
   var m=new THREE.Mesh(new THREE.ShapeGeometry(sh),MAT.kies);m.rotation.x=-Math.PI/2;m.position.y=-0.03;G.house.add(m);})();
-plane(17.33,-1.2,18.5,8.57,-0.03,MAT.kies);         // schmaler Streifen um den Giebel
+/* Kelleraußentreppe am Ostgiebel (Kellerplan): Schacht 1,0 m breit vor der Südost-Ecke, Tür 1,01 x 2,06 m in den Abstellraum,
+   Stufen von Süden her. Der Plan zeigt nur 6 Stufen, weil das Gelände dort abfällt; hier ist das Gelände eben,
+   deshalb 12 Steigungen und der Antritt liegt 0,86 m vor der Hausecke. Hinuntergehen kann man nicht, der Schacht ist abgesperrt. */
+plane(17.33,-1.2,18.5,KT.y0,-0.03,MAT.kies); plane(17.33,KT.y1,18.5,8.57,-0.03,MAT.kies);         // schmaler Streifen um den Giebel
+(function(){var n=12, rise=(-0.03-KT.z)/n, tr=0.26, yl=KT.y0+(n-1)*tr, i, y;
+  for(i=1;i<n;i++) box(KT.x0,KT.y0+(i-1)*tr,KT.x1,KT.y0+i*tr,KT.z,-0.03-i*rise,MAT.concrete);            // Stufen
+  box(17.18,KT.y0-0.17,18.5,KT.y0,KT.z,-0.031,MAT.concrete);                                            // Abschluss unter dem Antritt, sonst sieht man unter den Boden
+  plane(KT.x0,yl,KT.x1,KT.y1,KT.z,MAT.concrete);                                                      // Podest vor der Tür
+  box(17.20,-0.02,KT.x0,KT.y1,KT.z,-0.45,MAT.kellerwand);                                             // Kellerwand
+  box(17.18,KT.y0,KT.x0,-0.02,KT.z,0.05,MAT.concrete);                                                // Wange vor der Hausecke
+  box(KT.x1,KT.y0,18.5,KT.y1+0.17,KT.z,0.05,MAT.concrete); box(KT.x0,KT.y1,KT.x1,KT.y1+0.17,KT.z,0.05,MAT.concrete);  // Stützwände
+  var ya=KT.y1-0.24-1.01, yb=KT.y1-0.24;                                                              // Tür laut Plan 24 cm vor dem Schachtende
+  box(KT.x0,ya-0.06,KT.x0+0.02,yb+0.06,KT.z,KT.z+2.12,MAT.rahmen); box(KT.x0+0.02,ya,KT.x0+0.04,yb,KT.z+0.02,KT.z+2.06,MAT.weiss);
+  box(KT.x0+0.04,ya+0.08,KT.x0+0.07,ya+0.12,KT.z+1.0,KT.z+1.12,MAT.chrom);
+  // Geländer wie auf dem Gartenfoto
+  function gel(xa,ya2,xb,yb2){var L=Math.hypot(xb-xa,yb2-ya2), m=Math.max(1,Math.round(L/1.0)), j;
+    for(j=0;j<=m;j++)cyl(xa+(xb-xa)*j/m,ya2+(yb2-ya2)*j/m,0.02,0.05,0.95,MAT.metall);
+    [0.5,0.93].forEach(function(z){box(Math.min(xa,xb)-0.02,Math.min(ya2,yb2)-0.02,Math.max(xa,xb)+0.02,Math.max(ya2,yb2)+0.02,z,z+0.04,MAT.metall);});}
+  gel(18.42,KT.y0,18.42,KT.y1+0.09); gel(KT.x0,KT.y1+0.09,18.42,KT.y1+0.09); gel(17.26,KT.y0,17.26,-0.02);
+  COL.push([17.18,KT.y0-0.05,18.5,KT.y1+0.17]);
+})();
 plane(0,-1.2,17.33,0,-0.03,MAT.kies);
 [[-0.02,-0.02,17.35,5.655],[-0.02,5.655,0.415,7.155],[3.64,5.655,17.35,7.155],[-0.02,7.155,17.35,8.59],[-0.02,8.55,6.76,13.33]].forEach(function(q){box(q[0],q[1],q[2],q[3],-0.45,-0.012,MAT.schwarz);}); // Sockel
 
@@ -363,7 +395,8 @@ plane(0,-1.2,17.33,0,-0.03,MAT.kies);
     g.setAttribute('uv',new THREE.Float32BufferAttribute([u0,v0,u0+L,v0,u0+L,v0+Hh,u0,v0,u0+L,v0+Hh,u0,v0+Hh],2));g.computeVertexNormals();
     G.top.add(new THREE.Mesh(g,mat));}
   function tri(a,b,c,mat){var g=new THREE.BufferGeometry();var p=[a[0],a[2],-a[1],b[0],b[2],-b[1],c[0],c[2],-c[1]];
-    g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,8.57,0,4.285,zr-zb],2));g.computeVertexNormals();
+    var ux=(a[0]===b[0])?function(q){return -q[1];}:function(q){return q[0];};      // Steinreihen laufen wie in der Wand darunter weiter
+    g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute([ux(a),a[2],ux(b),b[2],ux(c),c[2]],2));g.computeVertexNormals();
     var m=mat.clone();m.side=THREE.DoubleSide;G.top.add(new THREE.Mesh(g,m));}
   // Hauptdach, First in x-Richtung bei y=4,285
   quad([-ov,-ov,ze],[17.33+ov,-ov,ze],[17.33+ov,4.285,zr],[-ov,4.285,zr],MAT.dach);
@@ -380,11 +413,23 @@ plane(0,-1.2,17.33,0,-0.03,MAT.kies);
   quad([xk,yk,zb],[xk+ov,yk,zb],[xk+ov,yk+ov,ze],[xk,yk+ov,zb],MAT.dach);        // Ecke in der Kehle
   tri([0,13.31,zb],[8.57,13.31,zb],[4.285,13.31,zr],MAT.klinker);
   // Deckenplatte, Giebelfenster, Schornsteine
-  var z1=H+0.01; box(0,0,17.33,5.655,z1,zb,MAT.putz,G.top); box(0,5.655,0.415,7.155,z1,zb,MAT.putz,G.top); box(3.64,5.655,17.33,7.155,z1,zb,MAT.putz,G.top);
-  box(0,7.155,17.33,8.57,z1,zb,MAT.putz,G.top); box(0,8.57,6.74,13.31,z1,zb,MAT.putz,G.top);
+  var z1=H+0.01, t=0.115;
+  [[t,t,17.33-t,5.655],[t,5.655,0.415,7.155],[3.64,5.655,17.33-t,7.155],[t,7.155,17.33-t,8.57-t],[t,8.57-t,6.74-t,13.31-t]]
+    .forEach(function(q){box(q[0],q[1],q[2],q[3],z1,zb,MAT.putz,G.top);});
+  // Klinker läuft außen bis unter das Dach durch (vorher lag hier die Deckenplatte als heller Streifen frei)
+  [[0,0,17.33,t],[17.33-t,t,17.33,8.57],[6.74-t,8.57-t,17.33-t,8.57],[6.74-t,8.57,6.74,13.31],[0,13.31-t,6.74-t,13.31],[0,t,t,13.31-t]]
+    .forEach(function(q){box(q[0],q[1],q[2],q[3],H,zb,MAT.klinker,G.top);});
   box(6.74,12.895,8.57,13.31,z1,zb,MAT.klinker,G.top);
-  box(3.4,13.3,5.0,13.36,zb+0.9,zb+2.1,MAT.rahmen,G.top);
-  box(5.45,12.35,6.3,12.9,zb,zr+0.9,MAT.dunkel,G.top); box(12.85,6.1,13.45,6.65,zb,zr+0.9,MAT.dunkel,G.top);
+  /* Giebelfenster im Dachboden: zweiflüglig, laut Dachgeschossplan an beiden Giebeln des Hauptdachs (auf dem First)
+     und am Giebel des Flügels; Größe aus dem Gartenfoto geschätzt (1,6 x 1,2 m, Brüstung 0,9 m). */
+  function gfen(fix,c,quer){var w=0.8,f=0.07,za=zb+0.9,zc=zb+2.1;
+    function b(u0,u1,z0,z1,m,d){ if(quer)box(u0,fix-d,u1,fix+d,z0,z1,m,G.top); else box(fix-d,u0,fix+d,u1,z0,z1,m,G.top); }
+    b(c-w+f,c+w-f,za+f,zc-f,MAT.scheibe,0.02);
+    b(c-w,c-w+f,za,zc,MAT.rahmen,0.045); b(c+w-f,c+w,za,zc,MAT.rahmen,0.045); b(c-f/2,c+f/2,za,zc,MAT.rahmen,0.045);
+    b(c-w,c+w,za,za+f,MAT.rahmen,0.045); b(c-w,c+w,zc-f,zc,MAT.rahmen,0.045);
+    b(c-w-0.04,c+w+0.04,za-0.04,za,MAT.concrete,0.07); }
+  gfen(13.31,4.2,true); gfen(17.33,4.285,false); gfen(0,4.285,false);
+  box(5.45,12.35,6.3,12.9,zb,zr+0.9,MAT.schiefer,G.top); box(12.85,6.1,13.45,6.65,zb,zr+0.9,MAT.schiefer,G.top);   // Schornsteine sind verschiefert (Fotos)
   // Terrassendach von unten: Holzdecke, Pfosten laut Plan
   plane(6.74,8.57,8.87,12.895,H-0.035,MAT.holzdecke,G.top,true); plane(8.15,12.895,8.87,13.31,H-0.035,MAT.holzdecke,G.top,true);
   cyl(8.72,12.75,0.075,0,H,MAT.dunkel);          // einzige Säule: rechts neben dem Außenkamin
