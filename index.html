@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.2';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.3';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -192,18 +192,24 @@ function plane(x0,y0,x1,y1,z,mat,grp,down){
   var m=new THREE.Mesh(geo,mat);m.rotation.x=down?Math.PI/2:-Math.PI/2;m.position.set(cx,z,-cy);(grp||G.house).add(m);return m;
 }
 
-/* Gelände: Haus, Terrasse und Hof liegen eben. Nördlich davon fällt der Garten zur Straße hin ab (Gartenfoto, Angabe des Eigentümers).
-   Höhenunterschied geschätzt: 1,4 m bis zur Straße, weicher Übergang. */
-var GEL={y0:14.5,y1:28.3,D:1.4};
-function gh(x,y){var t=(y-GEL.y0)/(GEL.y1-GEL.y0);t=t<0?0:(t>1?1:t);return -GEL.D*t*t*(3-2*t);}
-function gplane(x0,y0,x1,y1,z,mat){      // Bodenfläche, die dem Gelände folgt
-  var ny=Math.max(1,Math.ceil((y1-y0)/0.5)),geo=new THREE.PlaneGeometry(x1-x0,y1-y0,1,ny),s=SC[mat.uuid]||1;
-  var uv=geo.attributes.uv,p=geo.attributes.position,cx=(x0+x1)/2,cy=(y0+y1)/2;
-  for(var i=0;i<p.count;i++){var X=p.getX(i)+cx,Y=p.getY(i)+cy;uv.setXY(i,X/s,Y/s);p.setZ(i,gh(X,Y));}
-  geo.computeVertexNormals();var m=new THREE.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(cx,z,-cy);G.house.add(m);return m;}
+/* Gelände (Gartenfoto und Angaben des Eigentümers, Höhen geschätzt): Das Haus liegt erhöht, Haus, Terrasse und Hof sind eben.
+   - Die Straße hat Längsgefälle zum freien Bauplatz hin: 3 %, vor der Zufahrt 1,3 m unter dem Haus, an der Ostgrenze 2,65 m.
+   - Nördlich vom Haus fällt der Garten zur Straße hin ab (weicher Übergang zwischen y = 14,5 und der Straße).
+   - Östlich vom Haus fällt er zum Bauplatz hin ab, bis zur Grundstücksgrenze durchgehend: dort 1,5 m unter dem Haus. */
+var GEL={y0:14.5,y1:28.3,x0:19.5,x1:40.6,De:1.5,a:0.3};
+function gStr(x){return 1.2+0.03*(Math.max(-60,Math.min(90,x))+7.8);}                                  // Tiefe der Straße unter dem Haus
+function gOst(x){var t=(x-GEL.x0)/(GEL.x1-GEL.x0),a=GEL.a;t=t<0?0:(t>1.6?1.6:t);return GEL.De*(t<a?t*t/(2*a):t-a/2)/(1-a/2);}
+function gh(x,y){var n=(y-GEL.y0)/(GEL.y1-GEL.y0);n=n<0?0:(n>1?1:n);n=n*n*(3-2*n);return -(n*gStr(x)+(1-n)*gOst(x));}
+function gplane(x0,y0,x1,y1,z,mat){      // Bodenfläche, die dem Gelände folgt; Stützpunkte auf ganzen Metern, damit Nachbarflächen ohne Spalt anschließen
+  function achse(a,b){var r=[a],v=Math.floor(a)+1;for(;v<b-1e-6;v++)r.push(v);r.push(b);return r;}
+  var xs=achse(x0,x1),ys=achse(y0,y1),nx=xs.length-1,ny=ys.length-1;
+  var geo=new THREE.PlaneGeometry(1,1,nx,ny),s=SC[mat.uuid]||1,uv=geo.attributes.uv,p=geo.attributes.position,i=0,ix,iy;
+  for(iy=0;iy<=ny;iy++)for(ix=0;ix<=nx;ix++,i++){var X=xs[ix],Y=ys[ny-iy];p.setXYZ(i,X,Y,gh(X,Y));uv.setXY(i,X/s,Y/s);}
+  geo.computeVertexNormals();var m=new THREE.Mesh(geo,mat);m.rotation.x=-Math.PI/2;m.position.set(0,z,0);G.house.add(m);return m;}
 function hbox(x0,y0,x1,y1,z0,z1,mat,tief){ // Hecke oder Kante, die in Stücken von 1 m dem Gelände folgt
-  tief=(tief===undefined)?0.2:tief;var n=Math.max(1,Math.ceil((y1-y0)/1.0)),i;
-  for(i=0;i<n;i++){var a=y0+(y1-y0)*i/n,b=y0+(y1-y0)*(i+1)/n,g=gh((x0+x1)/2,(a+b)/2);box(x0,a,x1,b,z0+g-tief,z1+g,mat);}}
+  tief=(tief===undefined)?0.2:tief;var nx=Math.max(1,Math.ceil((x1-x0)/1.0)),ny=Math.max(1,Math.ceil((y1-y0)/1.0)),i,j;
+  for(i=0;i<nx;i++)for(j=0;j<ny;j++){var xa=x0+(x1-x0)*i/nx,xb=x0+(x1-x0)*(i+1)/nx,ya=y0+(y1-y0)*j/ny,yb=y0+(y1-y0)*(j+1)/ny,g=gh((xa+xb)/2,(ya+yb)/2);
+    box(xa,ya,xb,yb,z0+g-tief,z1+g,mat);}}
 
 /* Feuer: Scheite, Glut, weiche Flammenzungen (zur Kamera gedrehte Flächen, aufaddiert) und Funken.
    Innen brennt es, wenn man im Haus ist, außen, wenn man draußen ist. */
@@ -366,7 +372,7 @@ ROOMS.forEach(function(R){ R.r.forEach(function(q){
 });});
 /* Gelände */
 var KT={x0:17.35,x1:18.33,y0:-0.86,y1:3.63,z:-2.30};
-[[-60,-60,17.33,5.655],[17.33,-60,KT.x1,KT.y0],[17.33,KT.y1,KT.x1,5.655],[KT.x1,-60,80,5.655],[-60,5.655,0.415,7.155],[3.64,5.655,80,7.155],[-60,7.155,80,80]].forEach(function(q){(q[3]>GEL.y0?gplane:plane)(q[0],q[1],q[2],q[3],-0.06,MAT.gras);}); // Rasen, am Treppenloch ausgespart
+[[-60,-60,17.33,5.655],[17.33,-60,KT.x1,KT.y0],[17.33,KT.y1,KT.x1,5.655],[KT.x1,-60,80,5.655],[-60,5.655,0.415,7.155],[3.64,5.655,80,7.155],[-60,7.155,80,80]].forEach(function(q){gplane(q[0],q[1],q[2],q[3],-0.06,MAT.gras);}); // Rasen, am Treppenloch ausgespart
 gplane(-7.2,2.9,0,24.5,-0.03,MAT.pflaster);          // Zufahrt und Hof
 gplane(-7.2,24.5,1.5,28.3,-0.03,MAT.pflaster);
 /* Terrasse wie auf den Fotos: breit in der Ecke am Kamin, läuft keilförmig an der Hausfront entlang bis zur Hausecke,
@@ -575,9 +581,9 @@ auto(-5.05,-0.6,MAT.auto2); auto(-1.75,-0.4,MAT.auto1);
 var LOT=[-7.8,-7.8,40.6,28.3];
 hbox(1.5,27.3,LOT[2],28.2,0,2.1,MAT.hecke);                                           // hohe Hecke an der Straße, endet vor der Hofausfahrt
 hbox(-7.6,3.05,-6.95,LOT[3],0,0.3,MAT.concrete); hbox(-7.55,3.05,-7.0,LOT[3],0.3,1.1,MAT.hecke,0);   // flache Hecke auf Steinkante: Garage bis Straße
-box(LOT[0],LOT[1],-7.2,-3.94,0,2.1,MAT.hecke); box(LOT[0],LOT[1]-0.5,LOT[2],LOT[1]+0.4,0,2.4,MAT.hecke); hbox(LOT[2]-0.4,LOT[1],LOT[2]+0.5,LOT[3],0,1.8,MAT.hecke);
+box(LOT[0],LOT[1],-7.2,-3.94,0,2.1,MAT.hecke); hbox(LOT[0],LOT[1]-0.5,LOT[2],LOT[1]+0.4,0,2.4,MAT.hecke); hbox(LOT[2]-0.4,LOT[1],LOT[2]+0.5,LOT[3],0,1.8,MAT.hecke);
 hbox(1.2,13.6,2.6,16.5,0,1.9,MAT.hecke);
-plane(-60,LOT[3],90,30.0,-0.025-GEL.D,MAT.gehweg); plane(-60,30.0,90,36.5,-0.02-GEL.D,MAT.asphalt); plane(-60,36.5,90,38.2,-0.025-GEL.D,MAT.gehweg);   // Gehweg, Straße, Gehweg
+gplane(-60,LOT[3],90,30.0,-0.025,MAT.gehweg); gplane(-60,30.0,90,36.5,-0.02,MAT.asphalt); gplane(-60,36.5,90,38.2,-0.025,MAT.gehweg);   // Gehweg, Straße, Gehweg
 /* Nadelbaum hinten auf dem Bauplatz (auf dem Gartenfoto rechts) */
 (function(x,y){var g=gh(x,y);cyl(x,y,0.16,g-0.2,1.2+g,MAT.stamm);for(var i=0;i<5;i++){var c=new THREE.Mesh(new THREE.ConeGeometry(2.3-i*0.4,2.2,9),MAT.tanne);c.position.set(x,1.6+g+i*1.25,-y);G.house.add(c);}})(37.0,22.5);
 /* Apfelbaum an der Terrasse: kurzer dicker Stamm, schirmförmige Krone, Laub in Büscheln, ein paar Äpfel */
