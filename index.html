@@ -76,6 +76,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
   <button id="bFoto" type="button">Foto zum Raum</button>
   <button id="bZero" type="button">Eichen</button>
   <button id="bTilt" type="button">Neigen</button>
+  <button id="bLeer" type="button">Möbel aus</button>
   <button id="bView" type="button">Von oben</button>
 </div>
 <div id="photo" role="dialog" aria-label="Fotos zum Raum">
@@ -89,7 +90,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.5';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.6';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -460,6 +461,11 @@ plane(0,-1.2,17.33,0,-0.03,MAT.kies);
 })();
 
 /* ============ Einrichtung ============ */
+/* Alles zwischen mA() und mE() ist bewegliche Einrichtung und lässt sich mit dem Knopf „Möbel aus“ ausblenden, samt Kollision.
+   Fest eingebaut und deshalb außerhalb: Kamine, Treppe, Einbauküche, Bäder und WC, Haustür, Schalter. */
+var MOEB=[],MOEBCOL=[],mN=0,mC=0;
+function mA(){mN=G.house.children.length;mC=COL.length;}
+function mE(){var i;for(i=mN;i<G.house.children.length;i++)MOEB.push(G.house.children[i]);for(i=mC;i<COL.length;i++)MOEBCOL.push(COL[i]);}
 function legs(x0,y0,x1,y1,z,mat,t){t=t||0.05;[[x0,y0],[x1-t,y0],[x0,y1-t],[x1-t,y1-t]].forEach(function(p){box(p[0],p[1],p[0]+t,p[1]+t,0,z,mat);});}
 function tisch(x0,y0,x1,y1,z,mat){box(x0,y0,x1,y1,z-0.04,z,mat);legs(x0+0.04,y0+0.04,x1-0.04,y1-0.04,z-0.04,mat);}
 function stuhl(x,y,rot,sitz,gest){var g=new THREE.Group();function b(w,h,d,px,py,pz,m){var me=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);me.position.set(px,py,pz);g.add(me);}
@@ -479,6 +485,8 @@ function lampe(x,y,z){cyl(x,y,0.012,z+0.12,H,MAT.metall);cyl(x,y,0.2,z,z+0.14,MA
 function rug(x0,y0,x1,y1,mat){var m=plane(x0,y0,x1,y1,0.012,mat);m.geometry.attributes.uv.array.set([0,1,1,1,0,0,1,0]);}
 
 /* Wohnen: nach Foto */
+box(3.54,7.395,3.62,7.407,0.95,1.27,MAT.weiss);                                                          // Lichtschalter am Wandende
+mA();
 box(0.415,10.1,0.78,12.55,0,1.95,MAT.holz); box(0.78,10.14,0.79,12.51,0.08,1.9,MAT.buecher);          // Bücherwand
 box(0.9,10.3,1.75,12.3,0.18,0.42,MAT.creme); box(0.9,10.3,1.12,12.3,0.42,0.82,MAT.creme);               // Sofa davor
 box(0.86,10.26,1.79,12.34,0.1,0.18,MAT.holz); box(1.15,10.5,1.4,10.85,0.42,0.6,MAT.rot); box(1.15,11.75,1.4,12.1,0.42,0.6,MAT.rot);
@@ -494,8 +502,6 @@ cyl(2.85,10.9,0.55,0.4,0.46,MAT.holz); cyl(2.85,10.9,0.12,0,0.4,MAT.holz);      
   function wb(u0,u1,d0,d1,z0,z1,m){return box(X0-u1,Y0+d0,X0-u0,Y0+d1,z0,z1,m);}
   var seed=11;function r(){seed=(seed*16807)%2147483647;return seed/2147483647;}
   var bunt=[M(0x7a2e2a),M(0x2f4a63),M(0xd8cfb8),M(0x3f5a3c),M(0xc9a23a),M(0xe9e4d6),M(0x5b3a5e),M(0xb5452f),M(0x1d1d1f),M(0x3d86b8)];
-  // Lichtschalter am Wandende
-  wb(-0.20,-0.12,0,0.012,0.95,1.27,MAT.weiss);
   // Regalschrank: Klappe unten, offenes Regal, Schrank oben
   wb(0,1.0,0,0.45,0.05,0.42,T); wb(0.02,0.98,0,0.43,0,0.05,TD); wb(0.20,0.62,0.45,0.462,0.355,0.38,MAT.eiche);
   wb(0,0.02,0,0.34,0.42,1.38,T); wb(0.98,1.0,0,0.34,0.42,1.38,T); wb(0.02,0.98,0,0.015,0.42,1.38,TD);
@@ -527,10 +533,12 @@ cyl(2.85,10.9,0.55,0.4,0.46,MAT.holz); cyl(2.85,10.9,0.12,0,0.4,MAT.holz);      
 })();
 sessel(2.4,9.55,0.15,MAT.creme,MAT.holz); sessel(3.5,9.5,-0.15,MAT.creme,MAT.holz);
 sessel(4.75,11.75,Math.PI/2+0.5,MAT.leder,MAT.leder,0.8); cyl(4.2,11.1,0.28,0.05,0.38,MAT.leder);       // Ledersessel mit Hocker
+mE();
 box(5.3,11.55,6.325,12.4,0,0.4,MAT.weiss); box(5.3,11.55,6.325,12.4,1.0,H,MAT.putz);                     // Kamin
 box(5.36,12.0,6.32,12.4,0.4,1.0,MAT.schwarz); box(5.3,11.55,5.36,12.4,0.4,1.0,MAT.weiss);
 box(5.36,11.56,6.32,12.0,0.4,0.41,MAT.schwarz); box(5.36,11.56,6.32,12.0,0.99,1.0,MAT.schwarz); box(6.3,11.56,6.32,12.0,0.41,0.99,MAT.schwarz); box(5.36,11.56,5.38,12.0,0.41,0.99,MAT.schwarz);
 feuer(5.84,11.8,0.41,0.8,true,0.56);
+mA();
 cyl(1.25,9.3,0.16,0,0.03,MAT.holz); cyl(1.25,9.3,0.02,0,1.7,MAT.holz); cyl(1.1,9.3,0.16,1.55,1.75,MAT.lampe,null,0.12); cyl(1.42,9.38,0.16,1.4,1.6,MAT.lampe,null,0.12); // Stehlampe
 box(4.55,12.86,5.25,12.88,1.2,1.8,MAT.kachel);                                                           // Bild
 /* Essen */
@@ -541,7 +549,7 @@ box(6.6,6.28,7.6,6.32,1.72,1.75,MAT.chrom); cyl(6.75,6.3,0.14,1.55,1.68,MAT.lamp
 cyl(6.7,6.3,0.008,1.75,H,MAT.metall); cyl(7.5,6.3,0.008,1.75,H,MAT.metall);
 tisch(3.85,6.1,4.3,6.95,0.74,MAT.holz); cyl(4.07,6.5,0.1,0.74,0.95,MAT.lampe,null,0.06);                  // Konsole an der Treppe
 /* Eingang */
-rug(1.0,4.6,2.7,5.45,MAT.teppich); box(-1.08,4.5,0,4.56,0,2.09,MAT.dunkel);                                   // Türflügel, nach außen geöffnet
+rug(1.0,4.6,2.7,5.45,MAT.teppich); mE(); box(-1.08,4.5,0,4.56,0,2.09,MAT.dunkel);                                   // Türflügel, nach außen geöffnet
 [0,1,2,3].forEach(function(i){box(-0.93,4.49,-0.15,4.57,0.25+i*0.45,0.55+i*0.45,MAT.weiss);});
 box(0.17,5.6,0.25,6.68,0,2.11,MAT.dunkel); COL.push([0,5.6,0.415,6.68]); MAPW.push([0.1,5.6,0.3,6.68]); // festes Seitenteil
 [0,1,2,3].forEach(function(i){box(0.16,5.74,0.26,6.54,0.25+i*0.45,0.55+i*0.45,MAT.weiss);});
@@ -579,7 +587,8 @@ box(5.2,0.415,6.3,0.6,0,1.1,MAT.kachel);
 box(5.116,0.95,5.118,4.0,0.92,1.45,MAT.kachel); box(7.512,2.0,7.514,4.0,0.92,1.45,MAT.kachel);
 box(6.1,2.2,6.5,2.6,H-0.1,H-0.04,MAT.lampe);
 /* Speisekammer, Abstellraum */
-[0.4,0.9,1.4,1.9].forEach(function(z){box(8.2,0.45,8.515,2.2,z,z+0.03,MAT.holz);}); box(7.65,2.75,8.5,3.05,0,1.9,MAT.holz);
+mA(); [0.4,0.9,1.4,1.9].forEach(function(z){box(8.2,0.45,8.515,2.2,z,z+0.03,MAT.holz);}); box(7.65,2.75,8.5,3.05,0,1.9,MAT.holz);
+mE();
 /* Bäder */
 box(8.615,2.2,9.25,3.065,0,0.08,MAT.weiss); box(9.25,2.2,9.27,3.065,0.08,2.0,MAT.glas); wc(8.87,1.7,-Math.PI/2); becken(8.615,0.55,9.15,1.25);
 box(8.62,0.6,8.64,1.2,1.2,1.9,MAT.glas);
@@ -587,7 +596,7 @@ becken(10.215,1.45,10.7,2.05); becken(10.215,2.2,10.7,2.8); wc(10.75,0.68,0);
 box(11.72,0.45,12.465,2.15,0,0.58,MAT.weiss); box(11.78,0.51,12.405,2.09,0.5,0.585,MAT.blau);
 box(11.6,2.25,12.465,3.065,0,0.08,MAT.weiss); box(11.58,2.25,11.6,3.065,0.08,2.0,MAT.glas);
 /* Schlafen */
-bett(14.9,0.75,16.915,2.55,'E',MAT.decke2); box(16.45,0.45,16.9,0.72,0,0.5,MAT.holz); box(16.45,2.58,16.9,2.85,0,0.5,MAT.holz);
+mA(); bett(14.9,0.75,16.915,2.55,'E',MAT.decke2); box(16.45,0.45,16.9,0.72,0,0.5,MAT.holz); box(16.45,2.58,16.9,2.85,0,0.5,MAT.holz);
 box(12.58,0.5,13.2,3.0,0,2.2,MAT.eiche); lampe(14.7,1.8,2.1);
 /* Kind I */
 bett(9.3,5.9,10.25,7.9,'N',MAT.blau); tisch(11.4,7.5,12.5,8.1,0.74,MAT.holz); stuhl(11.95,7.2,0,MAT.creme,MAT.holz);
@@ -599,15 +608,17 @@ box(14.2,4.655,15.7,5.2,0,2.0,MAT.eiche); lampe(15.0,6.4,2.15);
 tisch(2.1,0.5,3.85,1.25,0.74,MAT.holz); stuhl(2.95,1.6,Math.PI,MAT.schwarz,MAT.metall); box(2.7,0.6,3.2,0.68,0.76,1.1,MAT.schwarz);
 box(0.415,0.6,0.8,2.7,0,2.0,MAT.holz); box(0.8,0.64,0.81,2.66,0.08,1.95,MAT.buecher); box(4.4,0.5,5.0,2.3,0,0.45,MAT.creme); box(4.8,0.5,5.0,2.3,0.45,0.85,MAT.creme);
 lampe(2.6,1.9,2.15);
+mE();
 /* WC, Garderobe */
 wc(0.75,3.25,-Math.PI/2); box(1.5,2.95,1.925,3.35,0.72,0.85,MAT.weiss);
-box(2.05,2.95,3.62,3.0,1.7,1.73,MAT.chrom); [2.3,2.6,2.9,3.2].forEach(function(x,i){box(x,2.95,x+0.12,3.3,0.9,1.68,[MAT.blau,MAT.leder,MAT.dunkel,MAT.rot][i]);});
+mA(); box(2.05,2.95,3.62,3.0,1.7,1.73,MAT.chrom); [2.3,2.6,2.9,3.2].forEach(function(x,i){box(x,2.95,x+0.12,3.3,0.9,1.68,[MAT.blau,MAT.leder,MAT.dunkel,MAT.rot][i]);});
 box(2.05,3.6,2.5,4.15,0,0.9,MAT.holz);
+mE();
 /* Terrasse */
 box(6.95,12.5,8.15,12.895,0,0.45,MAT.klinker); box(7.1,12.78,8.0,12.89,0.45,1.15,MAT.schwarz); box(6.95,12.5,7.1,12.895,0.45,1.15,MAT.klinker); box(8.0,12.5,8.15,12.895,0.45,1.15,MAT.klinker);
 box(6.95,12.45,8.15,12.895,1.15,H,MAT.klinker); box(7.1,12.5,8.0,12.78,0.45,0.46,MAT.schwarz); box(7.1,12.5,8.0,12.78,1.14,1.15,MAT.schwarz); box(7.1,12.5,7.12,12.78,0.46,1.14,MAT.schwarz); box(7.98,12.5,8.0,12.78,0.46,1.14,MAT.schwarz);
 feuer(7.55,12.64,0.46,0.75,false,0.66);
-cyl(8.35,11.25,0.6,0.7,0.74,MAT.weiss); cyl(8.35,11.25,0.05,0,0.7,MAT.metall);   // Tisch am Kamin, der Weg zur Terrassentür bleibt frei
+mA(); cyl(8.35,11.25,0.6,0.7,0.74,MAT.weiss); cyl(8.35,11.25,0.05,0,0.7,MAT.metall);   // Tisch am Kamin, der Weg zur Terrassentür bleibt frei
 [0,1,2,3].forEach(function(i){var a=i*Math.PI/2+0.8;stuhl(8.35+Math.cos(a)*0.95,11.25+Math.sin(a)*0.95,a+Math.PI/2,MAT.metall,MAT.metall);});
 /* Sitzplatz an der Hauswand wie auf dem Terrassenfoto: zwei Stühle mit der Lehne zur Wand vor dem Fenster, kleiner Tisch dazwischen,
    dicht am Haus; die Tür daneben bleibt frei. Gartenbank aus dem gleichen Material weiter Richtung Giebel (Lage geschätzt). */
@@ -620,7 +631,7 @@ cyl(12.09,8.98,0.27,0.54,0.57,MAT.metall); cyl(12.09,8.98,0.03,0,0.54,MAT.metall
 /* Garage: zwei Autos */
 function auto(x,y,mat){box(x-0.9,y-2.15,x+0.9,y+2.15,0.25,0.85,mat);box(x-0.8,y-1.2,x+0.8,y+0.9,0.85,1.38,mat);box(x-0.82,y-1.22,x+0.82,y+0.92,0.9,1.3,MAT.glas);
   [[-0.92,-1.4],[0.72,-1.4],[-0.92,1.3],[0.72,1.3]].forEach(function(p){var c=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.2,16),MAT.schwarz);c.rotation.z=Math.PI/2;c.position.set(x+p[0]+0.1,0.3,-(y+p[1]));G.house.add(c);});}
-auto(-5.05,-0.6,MAT.auto2); auto(-1.75,-0.4,MAT.auto1);
+auto(-5.05,-0.6,MAT.auto2); auto(-1.75,-0.4,MAT.auto1); mE();
 /* Garten nach der Flurkarte: Flurstücke 418 (Haus) und 419 (freier Bauplatz östlich vom Haus), zusammen rund 48 x 36 m.
    Aus der Karte gemessen (Maßstab über die Hauslänge 17,33 m): Grenzen x = -7,8 und 40,6, y = -7,8, Straße ab y = 28,3.
    Hecken an der Straße und an der Zufahrt nach Foto, an den übrigen Grenzen angenommen. */
@@ -747,6 +758,12 @@ function setMode(m){mode=m;G.top.visible=(m==='walk');bView.textContent=(m==='wa
   stickEl.style.visibility=(m==='walk'&&!tilt.on)?'visible':'hidden';scene.fog.far=(m==='walk')?120:400;
   if(m==='top'){hint.innerHTML='Wischen dreht, zwei Finger zoomen.<br>Raum antippen: dort weiterlaufen.';hint.style.opacity=1;hintGone=false;setTimeout(dropHint,4000);}}
 bView.addEventListener('click',function(){setMode(mode==='walk'?'top':'walk');});
+/* Leer räumen: Möbel, Teppiche, Lampen, Bilder und Autos ausblenden; ihre Kollision fällt mit weg */
+var bLeer=document.getElementById('bLeer'),leer=false;
+function setLeer(v){leer=v;MOEB.forEach(function(m){m.visible=!v;});
+  MOEBCOL.forEach(function(c){var i=COL.indexOf(c);if(v&&i>=0)COL.splice(i,1);else if(!v&&i<0)COL.push(c);});
+  bLeer.textContent=v?'Möbel an':'Möbel aus';bLeer.classList.toggle('on',v);}
+bLeer.addEventListener('click',function(){setLeer(!leer);});
 
 /* Fotos */
 var photo=document.getElementById('photo'),pscroll=document.getElementById('pscroll'),ptitle=document.getElementById('ptitle');
@@ -861,7 +878,7 @@ if(EIGEN){
 }
 
 /* Für Prüfungen von außen */
-window.__haus={gh:gh,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS};
+window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS};
 </script>
 </body>
 </html>
