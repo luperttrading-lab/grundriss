@@ -89,7 +89,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.4';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.5';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -168,7 +168,7 @@ var MAT={
  dach:M(0xffffff,T.dach,{side:THREE.DoubleSide}), buecher:M(0xffffff,T.buecher), teppich:M(0xffffff,T.teppich), teppich2:M(0xd9c8a6,T.teppich),
  hecke:M(0x2f4d27), stamm:M(0x4a3a2c), feuer:new THREE.MeshBasicMaterial({color:0xff8a2a}), schwarz:M(0x17191b), asphalt:M(0x4a4b4f), gehweg:M(0x9c9b97), tanne:M(0x2b4a2c,null,{flatShading:true}), rinde:M(0x4f4034,null,{flatShading:true}),
  glas:new THREE.MeshBasicMaterial({color:0xbfe0ee,transparent:true,opacity:0.22,side:THREE.DoubleSide,depthWrite:false}),
- scheibe:M(0x35434d), schiefer:M(0x555b63), kellerwand:M(0x7b4e3f),
+ teak:M(0xb9792f), teakd:M(0x7f5524), scheibe:M(0x35434d), schiefer:M(0x555b63), kellerwand:M(0x7b4e3f),
  lampe:new THREE.MeshBasicMaterial({color:0xfff3d0}), auto1:M(0x2f5d57), auto2:M(0x23262b), tor:M(0x6e3f2b), bett:M(0xdcd5c6), decke2:M(0xb0453c), blau:M(0x47698a), kachel:M(0xb5762c)
 };
 var SC={}; SC[MAT.klinker.uuid]=1.0; SC[MAT.terra.uuid]=1.2; SC[MAT.bath.uuid]=0.6; SC[MAT.holzdecke.uuid]=1.2; SC[MAT.pflaster.uuid]=0.8;
@@ -486,6 +486,45 @@ box(0.95,12.45,1.85,12.89,0,1.12,MAT.holz);                                     
 box(2.5,12.05,4.2,12.8,0.18,0.42,MAT.creme); box(2.5,12.6,4.2,12.8,0.42,0.8,MAT.creme); box(2.46,12.0,4.24,12.84,0.1,0.18,MAT.holz); // Sofa am Fenster
 rug(1.9,9.6,4.3,11.9,MAT.teppich); rug(3.5,8.1,5.3,9.35,MAT.teppich2);
 cyl(2.85,10.9,0.55,0.4,0.46,MAT.holz); cyl(2.85,10.9,0.12,0,0.4,MAT.holz);                               // Couchtisch rund
+/* Wand zur Treppe nach den Fotos des Eigentümers: Regalschrank am Durchgang, daneben Sideboard mit Fernseher, Bilder, Wandteppich, Laterne.
+   u = Abstand vom rechten Rand der Wand her gesehen (vom Raum aus von links nach rechts), d = Abstand von der Wand. Maße aus den Fotos geschätzt
+   und auf die Wandlänge laut Plan (3,325 m) eingepasst: Schrank 1,00 m, Sideboard 1,68 m, Fernseher 1,44 m (65 Zoll). */
+(function(){
+  var X0=3.42, Y0=7.395, T=MAT.teak, TD=MAT.teakd;
+  function wb(u0,u1,d0,d1,z0,z1,m){return box(X0-u1,Y0+d0,X0-u0,Y0+d1,z0,z1,m);}
+  var seed=11;function r(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  var bunt=[M(0x7a2e2a),M(0x2f4a63),M(0xd8cfb8),M(0x3f5a3c),M(0xc9a23a),M(0xe9e4d6),M(0x5b3a5e),M(0xb5452f),M(0x1d1d1f),M(0x3d86b8)];
+  // Lichtschalter am Wandende
+  wb(-0.20,-0.12,0,0.012,0.95,1.27,MAT.weiss);
+  // Regalschrank: Klappe unten, offenes Regal, Schrank oben
+  wb(0,1.0,0,0.45,0.05,0.42,T); wb(0.02,0.98,0,0.43,0,0.05,TD); wb(0.20,0.62,0.45,0.462,0.355,0.38,MAT.eiche);
+  wb(0,0.02,0,0.34,0.42,1.38,T); wb(0.98,1.0,0,0.34,0.42,1.38,T); wb(0.02,0.98,0,0.015,0.42,1.38,TD);
+  wb(0.02,0.98,0.015,0.33,0.80,0.82,T); wb(0.02,0.98,0.015,0.33,1.07,1.09,T);
+  wb(-0.01,1.01,0,0.37,1.38,1.98,T); wb(0.497,0.503,0.37,0.373,1.41,1.95,TD); wb(0.51,0.53,0.37,0.378,1.66,1.69,MAT.chrom);
+  // Stereoanlage, Platten, CDs, Uhr
+  wb(0.07,0.27,0.10,0.31,0.42,0.72,MAT.blau); wb(0.11,0.23,0.31,0.315,0.55,0.68,MAT.chrom);
+  wb(0.29,0.50,0.08,0.31,0.42,0.73,MAT.chrom); wb(0.33,0.46,0.31,0.315,0.50,0.64,MAT.metall);
+  wb(0.52,0.72,0.10,0.31,0.42,0.72,MAT.blau); wb(0.56,0.68,0.31,0.315,0.55,0.68,MAT.chrom);
+  for(var i=0;i<7;i++)wb(0.75+i*0.028,0.775+i*0.028,0.06,0.30,0.42,0.68+r()*0.07,bunt[Math.floor(r()*bunt.length)]);
+  wb(0.62,0.78,0.10,0.24,0.82,0.90,MAT.chrom); wb(0.80,0.94,0.10,0.24,0.82,0.96,MAT.schwarz); wb(0.06,0.18,0.12,0.20,0.82,0.98,MAT.schwarz);
+  // Bücher im oberen Fach, mit Lücke in der Mitte
+  var u=0.04;while(u<0.95){var w=0.02+r()*0.028;if(u>0.50&&u<0.56){u=0.56;continue;}
+    wb(u,u+w,0.05,0.05+0.14+r()*0.06,1.09,1.09+0.17+r()*0.09,bunt[Math.floor(r()*bunt.length)]);u+=w+0.002;}
+  // Sideboard: links fünf Schubladen, rechts zwei Türen
+  wb(1.0,2.68,0,0.45,0.07,0.78,T); wb(1.03,2.65,0,0.42,0,0.07,TD); wb(0.995,2.685,0,0.46,0.76,0.78,T);
+  for(i=0;i<5;i++){var z=0.09+i*0.134; wb(1.02,1.58,0.45,0.452,z+0.128,z+0.134,TD); wb(1.10,1.48,0.45,0.462,z+0.095,z+0.118,MAT.eiche);}
+  wb(1.58,1.586,0.45,0.452,0.09,0.76,TD); wb(2.13,2.136,0.45,0.452,0.09,0.76,TD); wb(2.145,2.165,0.45,0.458,0.44,0.47,MAT.chrom);
+  // Fernseher mit Fuß
+  wb(1.08,2.52,0.20,0.235,0.84,1.66,MAT.chrom); wb(1.095,2.505,0.235,0.24,0.855,1.645,MAT.schwarz);
+  wb(1.50,2.10,0.12,0.34,0.78,0.795,MAT.metall); wb(1.74,1.86,0.20,0.23,0.795,0.86,MAT.metall);
+  // drei kleine Bilder, Wandteppich, Laterne
+  [[1.12,1.32,1.80,2.06],[1.60,1.92,1.84,2.08],[2.24,2.44,1.82,2.08]].forEach(function(b){
+    wb(b[0],b[1],0,0.015,b[2],b[3],MAT.creme); wb(b[0]+0.02,b[1]-0.02,0.015,0.018,b[2]+0.02,b[3]-0.02,MAT.weiss);
+    wb(b[0]+0.06,b[1]-0.06,0.018,0.02,b[2]+0.08,b[3]-0.09,MAT.lachs);});
+  wb(2.72,2.98,0,0.012,0.80,1.30,MAT.rot); wb(2.74,2.96,0.012,0.016,0.86,1.24,MAT.teppich); wb(2.72,2.98,0,0.01,0.72,0.80,MAT.creme);
+  cyl(X0-2.85,Y0+0.45,0.006,2.20,H,MAT.schwarz); cyl(X0-2.85,Y0+0.45,0.07,1.90,2.12,MAT.schwarz,null,0.07); cyl(X0-2.85,Y0+0.45,0.075,2.12,2.20,MAT.schwarz,null,0.01);
+  COL.push([X0-2.68,Y0,X0,Y0+0.47]);
+})();
 sessel(2.4,9.55,0.15,MAT.creme,MAT.holz); sessel(3.5,9.5,-0.15,MAT.creme,MAT.holz);
 sessel(4.75,11.75,Math.PI/2+0.5,MAT.leder,MAT.leder,0.8); cyl(4.2,11.1,0.28,0.05,0.38,MAT.leder);       // Ledersessel mit Hocker
 box(5.3,11.55,6.325,12.4,0,0.4,MAT.weiss); box(5.3,11.55,6.325,12.4,1.0,H,MAT.putz);                     // Kamin
