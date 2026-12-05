@@ -38,7 +38,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 #stick{position:fixed;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:124px;height:124px;border-radius:50%;
   background:rgba(24,30,34,.42);border:1px solid var(--line);touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(244,241,234,.85);pointer-events:none}
-#hint{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:9px 14px;font-size:13.5px;
+#hint{position:fixed;left:50%;top:calc(136px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:9px 14px;font-size:13.5px;
   text-align:center;width:max-content;max-width:calc(100% - 32px);pointer-events:none;transition:opacity .5s}
 #photo{position:fixed;inset:0;background:rgba(12,15,17,.94);display:none;flex-direction:column;z-index:5}
 #photo.open{display:flex}
@@ -71,12 +71,13 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <div id="room" class="pill"><b id="rname">Flur (Eingang)</b><span id="rinfo">4,03 m²</span></div>
 <canvas id="map" class="pill" title="Antippen: dorthin springen"></canvas>
 <div id="stick"><div id="knob"></div></div>
-<div id="hint" class="pill">Links laufen, rechts über das Bild wischen zum Umsehen.<br>Karte antippen springt in den Raum.</div>
+<div id="hint" class="pill">Boden oder Tür antippen: dorthin laufen.<br>Wischen: umsehen. Knüppel links: von Hand.</div>
 <div id="btns">
   <button id="bFoto" type="button">Foto zum Raum</button>
   <button id="bZero" type="button">Eichen</button>
   <button id="bTilt" type="button">Neigen</button>
   <button id="bLeer" type="button">Möbel aus</button>
+  <button id="bTour" type="button">Rundgang</button>
   <button id="bView" type="button">Von oben</button>
 </div>
 <div id="photo" role="dialog" aria-label="Fotos zum Raum">
@@ -90,7 +91,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.6';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.7';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -255,7 +256,7 @@ var MAPW=[];  // für die Karte
 var DOORS=[]; // Türen für die Laufhilfe: Mitte, Wandrichtung ax, Breite w, Wanddicke t
 /* Öffnung: {a,b,sill,head,k}  k: 'tuer' (offen), 'fenster', 'fest' (bodentiefes Glas, gesperrt), 'offen' (ohne Sturz) */
 function wall(x0,y0,x1,y1,ops,o){
-  o=o||{}; ops=(ops||[]).slice().sort(function(p,q){return p.a-q.a;});
+  o=o||{}; ops=(ops||[]).slice().sort(function(p,q){return p.a-q.a;}); var bau0=G.house.children.length;
   var alongX=(x1-x0)>=(y1-y0), top=o.h||H, mat=o.mat||MAT.putz;
   var A=alongX?x0:y0, B=alongX?x1:y1;
   function seg(a,b,z0,z1,m,noCol){ if(b-a<1e-4||z1-z0<1e-4)return;
@@ -301,6 +302,7 @@ function wall(x0,y0,x1,y1,ops,o){
     cur=p.b;
   });
   seg(cur,B,0,top,mat); col(cur,B); if(B>cur)MAPW.push(alongX?[cur,y0,B,y1]:[x0,cur,x1,B]);
+  for(var bi=bau0;bi<G.house.children.length;bi++)G.house.children[bi].userData.bau=1;
 }
 var W=function(a,b,sill,head){return {a:a,b:b,sill:sill,head:head||2.26,k:'fenster'};};
 var D=function(a,b,head,fm){return {a:a,b:b,head:head||2.11,k:'tuer',fm:fm};};
@@ -549,8 +551,8 @@ box(6.6,6.28,7.6,6.32,1.72,1.75,MAT.chrom); cyl(6.75,6.3,0.14,1.55,1.68,MAT.lamp
 cyl(6.7,6.3,0.008,1.75,H,MAT.metall); cyl(7.5,6.3,0.008,1.75,H,MAT.metall);
 tisch(3.85,6.1,4.3,6.95,0.74,MAT.holz); cyl(4.07,6.5,0.1,0.74,0.95,MAT.lampe,null,0.06);                  // Konsole an der Treppe
 /* Eingang */
-rug(1.0,4.6,2.7,5.45,MAT.teppich); mE(); box(-1.08,4.5,0,4.56,0,2.09,MAT.dunkel);                                   // Türflügel, nach außen geöffnet
-[0,1,2,3].forEach(function(i){box(-0.93,4.49,-0.15,4.57,0.25+i*0.45,0.55+i*0.45,MAT.weiss);});
+rug(1.0,4.6,2.7,5.45,MAT.teppich); mE(); box(0.415,4.5,1.495,4.56,0,2.09,MAT.dunkel).userData.bau=1;                               // Türflügel: Bänder an der WC-Wand, nach innen in den Flur geöffnet (Bauplan)
+[0,1,2,3].forEach(function(i){box(0.565,4.49,1.345,4.57,0.25+i*0.45,0.55+i*0.45,MAT.weiss).userData.bau=1;});
 box(0.17,5.6,0.25,6.68,0,2.11,MAT.dunkel); COL.push([0,5.6,0.415,6.68]); MAPW.push([0.1,5.6,0.3,6.68]); // festes Seitenteil
 [0,1,2,3].forEach(function(i){box(0.16,5.74,0.26,6.54,0.25+i*0.45,0.55+i*0.45,MAT.weiss);});
 lampe(1.8,5.0,2.05);
@@ -693,16 +695,17 @@ function stickEnd(e){if(e.pointerId===stick.id){stick.id=null;stick.x=stick.y=0;
 stickEl.addEventListener('pointerup',stickEnd);stickEl.addEventListener('pointercancel',stickEnd);
 
 canvas.addEventListener('pointerdown',function(e){e.preventDefault();canvas.setPointerCapture(e.pointerId);pointers[e.pointerId]={x:e.clientX,y:e.clientY};dropHint();
-  if(mode==='walk'){if(look.id===null){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;}}
+  if(mode==='walk'){if(look.id===null){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;look.mv=0;look.t0=performance.now();}}
   else{var n=Object.keys(pointers).length;if(n===1){orbit.id=e.pointerId;orbit.x=e.clientX;orbit.y=e.clientY;orbit.moved=0;orbit.t=performance.now();}
     else if(n===2){var k=Object.keys(pointers);orbit.pinch=Math.hypot(pointers[k[0]].x-pointers[k[1]].x,pointers[k[0]].y-pointers[k[1]].y);orbit.moved=99;}}});
 canvas.addEventListener('pointermove',function(e){if(!pointers[e.pointerId])return;pointers[e.pointerId].x=e.clientX;pointers[e.pointerId].y=e.clientY;
-  if(mode==='walk'){if(e.pointerId===look.id){var dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;P.a-=dx*0.0055;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-dy*0.0045));}}
+  if(mode==='walk'){if(e.pointerId===look.id){var dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;look.mv+=Math.abs(dx)+Math.abs(dy);if(look.mv>12)AUTO.halt=uhr+2.5;P.a-=dx*0.0055;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-dy*0.0045));}}
   else{var k=Object.keys(pointers);
     if(k.length>=2){var d=Math.hypot(pointers[k[0]].x-pointers[k[1]].x,pointers[k[0]].y-pointers[k[1]].y);if(orbit.pinch>0)orbit.dist=Math.max(8,Math.min(95,orbit.dist*orbit.pinch/d));orbit.pinch=d;}
     else if(e.pointerId===orbit.id){var ox=e.clientX-orbit.x,oy=e.clientY-orbit.y;orbit.x=e.clientX;orbit.y=e.clientY;orbit.moved+=Math.abs(ox)+Math.abs(oy);
       orbit.th-=ox*0.006;orbit.ph=Math.max(0.12,Math.min(1.45,orbit.ph-oy*0.005));}}});
-function pUp(e){var was=pointers[e.pointerId];delete pointers[e.pointerId];if(e.pointerId===look.id)look.id=null;
+function pUp(e){var was=pointers[e.pointerId];delete pointers[e.pointerId];
+  if(e.pointerId===look.id){look.id=null;if(mode==='walk'&&e.type==='pointerup'&&look.mv<12&&performance.now()-look.t0<400)tapWalk(e.clientX,e.clientY);}
   if(mode==='top'&&e.pointerId===orbit.id){orbit.id=null;if(was&&orbit.moved<8&&performance.now()-orbit.t<450)tapTop(e.clientX,e.clientY);}
   orbit.pinch=0;}
 canvas.addEventListener('pointerup',pUp);canvas.addEventListener('pointercancel',pUp);
@@ -713,7 +716,7 @@ window.addEventListener('keyup',function(e){keys[e.code]=false;});
 var ray=new THREE.Raycaster(),floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function tapTop(cx,cy){var v=new THREE.Vector2(cx/window.innerWidth*2-1,-(cy/window.innerHeight)*2+1);ray.setFromCamera(v,camera);var hit=new THREE.Vector3();
   if(ray.ray.intersectPlane(floorPlane,hit)){jump(hit.x,-hit.z);}}
-function jump(x,y){P.x=x;P.y=y;collide();setMode('walk');}
+function jump(x,y){autoHalt();P.x=x;P.y=y;collide();setMode('walk');}
 
 /* Neigen wie beim Rennspiel: Lage des Handys aus der Schwerkraft. Vor/zurück läuft, links/rechts dreht.
    Im Claude-Fenster ist der Bewegungssensor gesperrt, deshalb erscheint der Knopf nur, wenn die Seite eigenständig läuft. */
@@ -754,7 +757,7 @@ bTilt.addEventListener('click',function(){
 bZero.addEventListener('click',function(){tilt.keepP=false;tilt.keepR=true;tilt.note=true;tilt.zero=true;});
 
 var bView=document.getElementById('bView'),bFoto=document.getElementById('bFoto');
-function setMode(m){mode=m;G.top.visible=(m==='walk');bView.textContent=(m==='walk')?'Von oben':'Begehen';bView.classList.toggle('on',m==='top');
+function setMode(m){if(m!=='walk')autoHalt();mode=m;G.top.visible=(m==='walk');bView.textContent=(m==='walk')?'Von oben':'Begehen';bView.classList.toggle('on',m==='top');
   stickEl.style.visibility=(m==='walk'&&!tilt.on)?'visible':'hidden';scene.fog.far=(m==='walk')?120:400;
   if(m==='top'){hint.innerHTML='Wischen dreht, zwei Finger zoomen.<br>Raum antippen: dort weiterlaufen.';hint.style.opacity=1;hintGone=false;setTimeout(dropHint,4000);}}
 bView.addEventListener('click',function(){setMode(mode==='walk'?'top':'walk');});
@@ -762,7 +765,8 @@ bView.addEventListener('click',function(){setMode(mode==='walk'?'top':'walk');})
 var bLeer=document.getElementById('bLeer'),leer=false;
 function setLeer(v){leer=v;MOEB.forEach(function(m){m.visible=!v;});
   MOEBCOL.forEach(function(c){var i=COL.indexOf(c);if(v&&i>=0)COL.splice(i,1);else if(!v&&i<0)COL.push(c);});
-  bLeer.textContent=v?'Möbel an':'Möbel aus';bLeer.classList.toggle('on',v);}
+  bLeer.textContent=v?'Möbel an':'Möbel aus';bLeer.classList.toggle('on',v);
+  NAV.alt=true;if(AUTO.pfad){var z=AUTO.ziel,cb=AUTO.fertig;if(!autoGeh(z[0],z[1],AUTO.v,cb))autoAus();}}
 bLeer.addEventListener('click',function(){setLeer(!leer);});
 
 /* Fotos */
@@ -787,6 +791,154 @@ function drawMap(){var g=mctx;g.clearRect(0,0,mapEl.width,mapEl.height);
   g.beginPath();g.moveTo(s*1.3,0);g.lineTo(-s*0.8,s*0.8);g.lineTo(-s*0.4,0);g.lineTo(-s*0.8,-s*0.8);g.closePath();g.fill();g.stroke();g.restore();}
 mapEl.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();var r=mapEl.getBoundingClientRect(),k=mapEl.width/r.width;
   var x=MB.x0+((e.clientX-r.left)*k-mox)/ms,y=MB.y0+(mapEl.height-moy-(e.clientY-r.top)*k)/ms;jump(x,y);dropHint();});
+
+/* ============ Wegsuche: Raster 10 cm über die Kollisionsrechtecke ============
+   Gesperrt ist jede Zelle, deren Mitte näher als Körperradius + 7 cm an einer Wand oder näher als 10 cm an einem Möbel liegt
+   (Möbel halten von Hand nicht auf, deshalb darf die Figur sie in engen Durchgängen streifen). Der Weg kostet nahe an
+   Wänden mehr, deshalb läuft die Figur mittig durch Türen und mit Abstand um Möbel. */
+var NAV={x0:-20,y0:-18,nx:680,ny:580,c:0.1,rand:RADIUS+0.07,moeb:0.10,ok:null,di:null,lab:null,alt:true,ver:0};
+var PEN=[9,1.4,0.7,0.3,0.1];                  // Zuschlag bei 1, 2, 3, 4 Zellen Abstand zum Hindernis
+/* Stellflächen: Von Hand läuft man durch Möbel hindurch (nur Wände halten auf). Für den selbst gesuchten Weg zählt alles als
+   Hindernis, was sichtbar ist und in Körperhöhe steht: Möbel, Küche, Bäder, Kamine, Säulen, Bäume, Hecken, Autos. */
+function navHind(){var L=[],B=new THREE.Box3();G.house.updateMatrixWorld(true);
+  G.house.children.forEach(function(o){if(!o.visible||o.userData.bau)return;
+    if(o.isMesh&&(o.geometry.type==='PlaneGeometry'||(o.material&&o.material.transparent&&o.material.opacity<0.5)))return;
+    B.setFromObject(o);if(B.isEmpty())return;
+    var x0=B.min.x,x1=B.max.x,y0=-B.max.z,y1=-B.min.z,g=gh((x0+x1)/2,(y0+y1)/2);
+    if(B.max.y-g<0.25||B.min.y-g>1.45||(x1-x0)*(y1-y0)>40)return;       // liegt flach am Boden, hängt über Kopf oder ist eine Platte
+    L.push([x0,y0,x1,y1]);});
+  return L;}
+function navBau(){var nx=NAV.nx,ny=NAV.ny,N=nx*ny,c=NAV.c,m,ok=new Uint8Array(N),i,j,k;ok.fill(1);
+  var HIN=COL.concat(navHind());NAV.hin=HIN;
+  for(k=0;k<HIN.length;k++){m=k<COL.length?NAV.rand:NAV.moeb;var r=HIN[k],i0=Math.max(0,Math.floor((r[0]-m-NAV.x0)/c)),i1=Math.min(nx-1,Math.ceil((r[2]+m-NAV.x0)/c)),
+      j0=Math.max(0,Math.floor((r[1]-m-NAV.y0)/c)),j1=Math.min(ny-1,Math.ceil((r[3]+m-NAV.y0)/c));
+    for(j=j0;j<=j1;j++){var y=NAV.y0+(j+0.5)*c,dy=y<r[1]?r[1]-y:(y>r[3]?y-r[3]:0);if(dy>=m)continue;
+      for(i=i0;i<=i1;i++){var x=NAV.x0+(i+0.5)*c,dx=x<r[0]?r[0]-x:(x>r[2]?x-r[2]:0);if(dx*dx+dy*dy<m*m)ok[j*nx+i]=0;}}}
+  // Abstand zum nächsten Hindernis in Zellen (höchstens 60); der Rand des Rasters zählt als Hindernis
+  var di=new Uint8Array(N),q=new Int32Array(N),h=0,t=0,u,w,d,e,NB=[1,-1,nx,-nx];
+  for(i=0;i<N;i++){var bx=i%nx,by=(i/nx)|0;if(!ok[i]||bx===0||by===0||bx===nx-1||by===ny-1){ok[i]=0;q[t++]=i;}else di[i]=255;}
+  while(h<t){u=q[h++];d=di[u]+1;if(d>60)d=60;for(e=0;e<4;e++){w=u+NB[e];if(w>=0&&w<N&&di[w]===255){di[w]=d;q[t++]=w;}}}
+  // zusammenhängende Gebiete
+  var lab=new Int32Array(N),nr=0;
+  for(i=0;i<N;i++){if(!ok[i]||lab[i])continue;nr++;h=0;t=0;q[t++]=i;lab[i]=nr;
+    while(h<t){u=q[h++];for(e=0;e<4;e++){w=u+NB[e];if(ok[w]&&!lab[w]){lab[w]=nr;q[t++]=w;}}}}
+  NAV.ok=ok;NAV.di=di;NAV.lab=lab;NAV.alt=false;NAV.ver++;}
+function navSicher(){if(NAV.alt||!NAV.ok)navBau();}
+function navZelle(x,y){var i=Math.floor((x-NAV.x0)/NAV.c),j=Math.floor((y-NAV.y0)/NAV.c);return(i<0||j<0||i>=NAV.nx||j>=NAV.ny)?-1:j*NAV.nx+i;}
+function navXY(k){return [NAV.x0+(k%NAV.nx+0.5)*NAV.c,NAV.y0+(((k/NAV.nx)|0)+0.5)*NAV.c];}
+function navNah(x,y,rmax,lab){                 // nächste freie Zelle, mit lab nur im selben Gebiet
+  var c=NAV.c,nx=NAV.nx,ci=Math.floor((x-NAV.x0)/c),cj=Math.floor((y-NAV.y0)/c),n=Math.ceil(rmax/c),best=-1,bd=rmax*rmax;
+  for(var j=Math.max(1,cj-n);j<=Math.min(NAV.ny-2,cj+n);j++)for(var i=Math.max(1,ci-n);i<=Math.min(nx-2,ci+n);i++){var k=j*nx+i;
+    if(!NAV.ok[k]||(lab&&NAV.lab[k]!==lab))continue;var dx=NAV.x0+(i+0.5)*c-x,dy=NAV.y0+(j+0.5)*c-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=k;}}
+  return best;}
+function navWeg(sx,sy,zx,zy){navSicher();
+  var s=navNah(sx,sy,0.8,0);if(s<0)return null;var z=navNah(zx,zy,3.0,NAV.lab[s]);if(z<0)return null;
+  var nx=NAV.nx,N=nx*NAV.ny,ok=NAV.ok,di=NAV.di,g=NAV.g||(NAV.g=new Float32Array(N)),von=NAV.von||(NAV.von=new Int32Array(N)),zu=NAV.zu||(NAV.zu=new Uint8Array(N));
+  g.fill(1e9);zu.fill(0);
+  var zi=z%nx,zj=(z/nx)|0,hf=[],hk=[];
+  function push(f,k){var i=hf.length;hf.push(f);hk.push(k);while(i>0){var p=(i-1)>>1;if(hf[p]<=f)break;hf[i]=hf[p];hk[i]=hk[p];i=p;}hf[i]=f;hk[i]=k;}
+  function pop(){var k0=hk[0],f=hf.pop(),k=hk.pop(),n=hf.length;
+    if(n>0){var i=0;for(;;){var a=2*i+1;if(a>=n)break;if(a+1<n&&hf[a+1]<hf[a])a++;if(hf[a]>=f)break;hf[i]=hf[a];hk[i]=hk[a];i=a;}hf[i]=f;hk[i]=k;}return k0;}
+  function heu(k){var dx=Math.abs(k%nx-zi),dy=Math.abs(((k/nx)|0)-zj);return dx>dy?dx+0.4142*dy:dy+0.4142*dx;}
+  var DX=[1,-1,0,0,1,1,-1,-1],DY=[0,0,nx,-nx,nx,-nx,nx,-nx];
+  g[s]=0;von[s]=-1;push(heu(s),s);
+  while(hf.length){var u=pop();if(zu[u])continue;zu[u]=1;if(u===z)break;
+    for(var d=0;d<8;d++){var w=u+DX[d]+DY[d];if(!ok[w]||zu[w])continue;
+      if(d>=4&&(!ok[u+DX[d]]||!ok[u+DY[d]]))continue;                               // nicht über Ecken schneiden
+      var ng=g[u]+(d<4?1:1.4142)*(1+(di[w]<5?PEN[di[w]]:0));if(ng<g[w]){g[w]=ng;von[w]=u;push(ng+heu(w),w);}}}
+  if(!zu[z])return null;
+  var zel=[],k;for(k=z;k>=0;k=von[k])zel.push(k);zel.reverse();
+  // Glätten: eine gerade Strecke ersetzt ein Wegstück, wenn sie frei ist und im selben Kostenmaß nicht teurer
+  function lin(a,b){var A=navXY(a),B=navXY(b),L=Math.hypot(B[0]-A[0],B[1]-A[1]),n=Math.max(1,Math.ceil(L/0.04)),sum=0;
+    for(var i=0;i<=n;i++){var t=i/n,c=navZelle(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t);if(c<0||!ok[c])return -1;sum+=1+(di[c]<5?PEN[di[c]]:0);}
+    return sum/(n+1)*L/NAV.c;}
+  var pts=[navXY(zel[0])],i=0,len=0;
+  while(i<zel.length-1){var gut=i+1,gi=g[zel[i]];
+    for(var j=i+2;j<zel.length&&j-gut<=40;j++){var lc=lin(zel[i],zel[j]);if(lc>=0&&lc<=(g[zel[j]]-gi)*1.02+0.3)gut=j;}
+    pts.push(navXY(zel[gut]));i=gut;}
+  if(navZelle(zx,zy)===z)pts[pts.length-1]=[zx,zy];
+  if(pts.length>1&&Math.hypot(pts[0][0]-sx,pts[0][1]-sy)<0.15)pts.shift();
+  return pts;}
+
+/* ============ Selbst laufen: Ziel antippen, Figur folgt dem Weg ============ */
+var AUTO={pfad:null,i:0,v:2.0,halt:0,ziel:null,fertig:null,ort:[0,0],tOrt:0,neu:0};
+var marke=new THREE.Mesh(new THREE.RingGeometry(0.11,0.17,28),new THREE.MeshBasicMaterial({color:0xc8642e,transparent:true,opacity:0.92,side:THREE.DoubleSide,depthWrite:false}));
+marke.rotation.x=-Math.PI/2;marke.visible=false;marke.renderOrder=5;scene.add(marke);
+function autoGeh(x,y,v,fertig){var w=navWeg(P.x,P.y,x,y);if(!w)return false;
+  var neu=(AUTO.pfad&&AUTO.ziel&&AUTO.ziel[0]===x&&AUTO.ziel[1]===y)?AUTO.neu:0;
+  AUTO.pfad=w;AUTO.i=0;AUTO.v=v||2.0;AUTO.ziel=[x,y];AUTO.fertig=fertig||null;AUTO.ort=[P.x,P.y];AUTO.tOrt=uhr;AUTO.neu=neu;
+  var e=w[w.length-1];marke.position.set(e[0],gh(e[0],e[1])+0.04,-e[1]);marke.visible=true;return true;}
+function autoAus(){AUTO.pfad=null;marke.visible=false;}
+function autoHalt(){autoAus();if(TOUR.an&&!TOUR.pause)tourPause();}        // Handeingabe, Sprung oder Ansichtswechsel
+function winkel(d){return Math.atan2(Math.sin(d),Math.cos(d));}
+function autoTick(dt){var A=AUTO,pts=A.pfad,v=A.v*dt;
+  while(v>1e-6&&A.i<pts.length){var q=pts[A.i],dx=q[0]-P.x,dy=q[1]-P.y,d=Math.hypot(dx,dy);
+    if(d<=v){P.x=q[0];P.y=q[1];v-=d;A.i++;}else{P.x+=dx/d*v;P.y+=dy/d*v;v=0;}}
+  collide();
+  if(A.i>=pts.length){var cb=A.fertig;autoAus();if(cb)cb();return;}
+  if(uhr>=A.halt){                              // Blick weich in Laufrichtung, auf einen Punkt 1,1 m voraus auf dem Weg
+    var lx=P.x,ly=P.y,rest=1.1;
+    for(var j=A.i;j<pts.length&&rest>0;j++){var sx=pts[j][0]-lx,sy=pts[j][1]-ly,sl=Math.hypot(sx,sy);if(sl<=rest){lx=pts[j][0];ly=pts[j][1];rest-=sl;}else{lx+=sx/sl*rest;ly+=sy/sl*rest;rest=0;}}
+    if(Math.hypot(lx-P.x,ly-P.y)>0.2){var da=winkel(Math.atan2(ly-P.y,lx-P.x)-P.a),st=da*Math.min(1,5*dt),mx=2.8*dt;P.a+=Math.max(-mx,Math.min(mx,st));}
+    P.pitch+=(-0.04-P.pitch)*Math.min(1,1.5*dt);}
+  if(uhr-A.tOrt>0.7){                           // hängt die Figur fest: zweimal neu planen, dann aufgeben
+    if(Math.hypot(P.x-A.ort[0],P.y-A.ort[1])<0.05){
+      if(A.neu<2){A.neu++;var z=A.ziel,cb2=A.fertig,n=A.neu;if(autoGeh(z[0],z[1],A.v,cb2))AUTO.neu=n;else autoAus();}
+      else{autoAus();say('Hier komme ich nicht weiter.',2500);}
+      return;}
+    A.ort=[P.x,P.y];A.tOrt=uhr;}}
+function tapWalk(cx,cy){var v=new THREE.Vector2(cx/window.innerWidth*2-1,-(cy/window.innerHeight)*2+1);ray.setFromCamera(v,camera);
+  var hits=ray.intersectObjects(scene.children,true),h=null;
+  for(var i=0;i<hits.length&&!h;i++){var o=hits[i].object,m=o.material;if(!o.isMesh||o===marke||!hits[i].face)continue;
+    if(m&&m.transparent&&m.opacity<0.5)continue;                                      // durch Glas hindurch tippen
+    var q=o,vis=true;while(q){if(!q.visible){vis=false;break;}q=q.parent;}if(vis)h=hits[i];}
+  if(!h)return;
+  var n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.dot(ray.ray.direction)>0)n.negate();
+  var x=h.point.x,y=-h.point.z;
+  if(Math.abs(n.y)<0.7){var nl=Math.hypot(n.x,n.z)||1;x+=n.x/nl*0.33;y-=n.z/nl*0.33;}  // Wand oder Schrank: Platz davor
+  if(TOUR.an&&!TOUR.pause)tourPause();
+  if(!autoGeh(x,y,2.0))say('Dorthin führt kein Weg.',2500);else dropHint();}
+
+/* ============ Geführter Rundgang ============
+   Feste Reihenfolge der Räume. Der Halt in jedem Raum ist die Stelle mit dem meisten Platz ringsum, dort ein Rundumblick. */
+var TOUR={an:false,pause:false,i:0,phase:'',vor:0,rest:0,cache:{},
+  liste:[{id:'diele',p:[2.45,5.03]},{id:'essen'},{id:'wohnen'},{id:'arbeiten'},{id:'kochen'},{id:'bad1'},{id:'bad2'},{id:'schlafen'},{id:'kind2'},{id:'kind1'},{id:'terrasse'},
+         {name:'Garten',p:[12.5,18.5],blick:[10.5,8.5]}]};
+var bTour=document.getElementById('bTour');
+function tourKnopf(){bTour.textContent=!TOUR.an?'Rundgang':(TOUR.pause?'Weiter':'Pause');bTour.classList.toggle('on',TOUR.an&&!TOUR.pause);}
+function tourRaum(S){if(S.name)return S.name;for(var i=0;i<ROOMS.length;i++)if(ROOMS[i].id===S.id)return ROOMS[i].name;return S.id;}
+function tourPunkt(S){navSicher();var s=navNah(P.x,P.y,0.8,0);if(s<0)return null;var lab=NAV.lab[s],key=(S.id||S.name)+'|'+NAV.ver+'|'+lab;
+  if(TOUR.cache[key]!==undefined)return TOUR.cache[key];var res=null;
+  if(S.p){var k0=navNah(S.p[0],S.p[1],3.0,lab);res=k0<0?null:navXY(k0);}
+  else{var R=null,i;for(i=0;i<ROOMS.length;i++)if(ROOMS[i].id===S.id)R=ROOMS[i];
+    if(R){var q0=R.r[0],mx=(q0[0]+q0[2])/2,my=(q0[1]+q0[3])/2,best=-1,bs=-1e9,c=NAV.c;
+      R.r.forEach(function(q){for(var j=Math.ceil((q[1]-NAV.y0)/c-0.5);j<=Math.floor((q[3]-NAV.y0)/c-0.5);j++)for(var i=Math.ceil((q[0]-NAV.x0)/c-0.5);i<=Math.floor((q[2]-NAV.x0)/c-0.5);i++){
+        var k=j*NAV.nx+i;if(!NAV.ok[k]||NAV.lab[k]!==lab)continue;var x=NAV.x0+(i+0.5)*c,y=NAV.y0+(j+0.5)*c,sc=Math.min(NAV.di[k],10)*10-Math.hypot(x-mx,y-my);if(sc>bs){bs=sc;best=k;}}});
+      res=best<0?null:navXY(best);}}
+  TOUR.cache[key]=res;return res;}
+function tourZu(i){for(;i<TOUR.liste.length;i++){var S=TOUR.liste[i],z=tourPunkt(S);TOUR.i=i;TOUR.phase='geh';
+    if(z&&Math.hypot(z[0]-P.x,z[1]-P.y)<0.25){autoAus();tourDa();return;}
+    if(z&&autoGeh(z[0],z[1],1.4,tourDa))return;}
+  tourEnde();}
+function tourDa(){var S=TOUR.liste[TOUR.i];TOUR.phase='schau';
+  if(S.blick){TOUR.vor=winkel(Math.atan2(S.blick[1]-P.y,S.blick[0]-P.x)-0.6-P.a);TOUR.rest=1.2;}else{TOUR.vor=0;TOUR.rest=2*Math.PI;}
+  say('Rundgang '+(TOUR.i+1)+' von '+TOUR.liste.length+' · '+tourRaum(S),3200);}
+function tourTick(dt){
+  if(TOUR.phase==='geh'){if(!AUTO.pfad)tourZu(TOUR.i+1);return;}                    // Weg verloren: nächster Halt
+  if(uhr<AUTO.halt)return;                                                           // der Nutzer sieht sich gerade selbst um
+  P.pitch+=(-0.04-P.pitch)*Math.min(1,1.5*dt);
+  if(Math.abs(TOUR.vor)>0.01){var a=Math.max(-1.8*dt,Math.min(1.8*dt,TOUR.vor));P.a+=a;TOUR.vor-=a;return;}
+  var st=Math.min(0.8*dt,TOUR.rest);P.a+=st;TOUR.rest-=st;
+  if(TOUR.rest<=1e-4)tourZu(TOUR.i+1);}
+function tourPause(){TOUR.pause=true;autoAus();tourKnopf();say('Rundgang angehalten. „Weiter“ setzt ihn fort.',3000);}
+function tourEnde(){TOUR.an=false;TOUR.pause=false;autoAus();tourKnopf();say('Rundgang beendet.',3500);}
+function tourStart(){if(mode!=='walk')setMode('walk');TOUR.an=true;TOUR.pause=false;tourKnopf();dropHint();tourZu(0);}
+bTour.addEventListener('click',function(){
+  if(!TOUR.an){tourStart();return;}
+  if(!TOUR.pause){tourPause();return;}
+  if(mode!=='walk')setMode('walk');TOUR.pause=false;tourKnopf();
+  if(TOUR.phase==='schau'){var z=tourPunkt(TOUR.liste[TOUR.i]);if(z&&Math.hypot(z[0]-P.x,z[1]-P.y)<0.6)return;}   // steht noch am Halt: Rundumblick geht weiter
+  tourZu(TOUR.i);});
 
 /* Größe */
 function resize(){var w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=(w<h)?78:68;camera.updateProjectionMatrix();mapSize();}
@@ -815,19 +967,29 @@ function wandAbstand(dt){var K=0.95,vx=0,vy=0;
   for(var i=0;i<COL.length;i++){var c=COL[i],nx=Math.max(c[0],Math.min(P.x,c[2])),ny=Math.max(c[1],Math.min(P.y,c[3])),dx=P.x-nx,dy=P.y-ny,d=Math.hypot(dx,dy);
     if(d<K&&d>1e-4){var g=1-d/K;vx+=dx/d*g;vy+=dy/d*g;}}
   var m=Math.hypot(vx,vy);if(m<0.06)return;var sp=Math.min(0.8,0.9*m)*dt;P.x+=vx/m*sp;P.y+=vy/m*sp;collide();}
-function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;
-  if(mode==='walk'){
-    var f=-stick.y,s=stick.x;
-    if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
-    if(keys.ArrowLeft)P.a+=1.9*dt;if(keys.ArrowRight)P.a-=1.9*dt;
-    if(tilt.on&&tilt.seen&&!tilt.zero){f+=dz(tilt.pitch-tilt.p0,5,20);P.a-=dz(tilt.roll-tilt.r0,4,22)*1.6*dt;}
-    var l=Math.hypot(f,s);if(l>1){f/=l;s/=l;}
+var uhr=0;   // Laufzeit der Begehung in Sekunden, treibt Wartezeiten und Rundgang
+function sim(dt){uhr+=dt;if(mode!=='walk')return;
+  var f=-stick.y,s=stick.x,hand=false;
+  if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
+  if(keys.ArrowLeft){P.a+=1.9*dt;hand=true;}if(keys.ArrowRight){P.a-=1.9*dt;hand=true;}
+  if(tilt.on&&tilt.seen&&!tilt.zero){var tr=dz(tilt.roll-tilt.r0,4,22);f+=dz(tilt.pitch-tilt.p0,5,20);P.a-=tr*1.6*dt;if(tr!==0)hand=true;}
+  if(hand)AUTO.halt=uhr+2.5;
+  var l=Math.hypot(f,s);if(l>1){f/=l;s/=l;}
+  var selbst=!!AUTO.pfad||(TOUR.an&&!TOUR.pause);
+  if(selbst&&l>0.25){autoHalt();selbst=false;}            // Handeingabe geht vor
+  if(selbst){ if(AUTO.pfad)autoTick(dt); if(TOUR.an&&!TOUR.pause)tourTick(dt); }
+  else {
     var dreht=Math.abs(P.a-prevA)/Math.max(dt,0.001);
     if(HILFE.an){ if(l>0.02)tuerHilfe(f,s,dt); else if(dreht>0.12)wandAbstand(dt); }
-    prevA=P.a;
     var v=2.3*dt,ca=Math.cos(P.a),sa=Math.sin(P.a);
     if(l>0.02){var mxs=(f*ca+s*sa)*v,mys=(f*sa-s*ca)*v,n=Math.ceil(Math.hypot(mxs,mys)/0.1)||1;for(var i=0;i<n;i++){P.x+=mxs/n;P.y+=mys/n;collide();}}
-    P.x=Math.max(-20,Math.min(48,P.x));P.y=Math.max(-18,Math.min(40,P.y));
+  }
+  prevA=P.a;
+  P.x=Math.max(-20,Math.min(48,P.x));P.y=Math.max(-18,Math.min(40,P.y));
+}
+function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;sim(dt);
+  if(mode==='walk'){
+    if(marke.visible){var mk=1+0.14*Math.sin(now/170);marke.scale.set(mk,mk,1);}
     camera.position.set(P.x,EYE+gh(P.x,P.y),-P.y);camera.rotation.set(P.pitch,P.a-Math.PI/2,0);
   } else {
     var cp=Math.cos(orbit.ph),sp=Math.sin(orbit.ph);
@@ -878,7 +1040,7 @@ if(EIGEN){
 }
 
 /* Für Prüfungen von außen */
-window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS};
+window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,sim:sim,tapWalk:tapWalk,roomAt:roomAt,zeit:function(){return uhr;}};
 </script>
 </body>
 </html>
