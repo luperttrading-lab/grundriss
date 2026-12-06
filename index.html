@@ -91,7 +91,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.9';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '3.0';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -699,7 +699,7 @@ canvas.addEventListener('pointerdown',function(e){e.preventDefault();canvas.setP
   else{var n=Object.keys(pointers).length;if(n===1){orbit.id=e.pointerId;orbit.x=e.clientX;orbit.y=e.clientY;orbit.moved=0;orbit.t=performance.now();}
     else if(n===2){var k=Object.keys(pointers);orbit.pinch=Math.hypot(pointers[k[0]].x-pointers[k[1]].x,pointers[k[0]].y-pointers[k[1]].y);orbit.moved=99;}}});
 canvas.addEventListener('pointermove',function(e){if(!pointers[e.pointerId])return;pointers[e.pointerId].x=e.clientX;pointers[e.pointerId].y=e.clientY;
-  if(mode==='walk'){if(e.pointerId===look.id){var dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;look.mv+=Math.abs(dx)+Math.abs(dy);if(look.mv>12)AUTO.halt=uhr+2.5;P.a-=dx*0.0055;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch-dy*0.0045));}}
+  if(mode==='walk'){if(e.pointerId===look.id){var dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;look.mv+=Math.abs(dx)+Math.abs(dy);if(look.mv>12)AUTO.halt=uhr+2.5;P.a+=dx*0.0055;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch+dy*0.0045));}}
   else{var k=Object.keys(pointers);
     if(k.length>=2){var d=Math.hypot(pointers[k[0]].x-pointers[k[1]].x,pointers[k[0]].y-pointers[k[1]].y);if(orbit.pinch>0)orbit.dist=Math.max(8,Math.min(95,orbit.dist*orbit.pinch/d));orbit.pinch=d;}
     else if(e.pointerId===orbit.id){var ox=e.clientX-orbit.x,oy=e.clientY-orbit.y;orbit.x=e.clientX;orbit.y=e.clientY;orbit.moved+=Math.abs(ox)+Math.abs(oy);
@@ -904,7 +904,7 @@ var RMAT=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.
 var RGEO=[new THREE.RingGeometry(0.15,0.215,30),new THREE.RingGeometry(0.10,0.15,24)];
 var RMAT2=new THREE.MeshBasicMaterial({color:0x1d2428,transparent:true,opacity:0.5,side:THREE.DoubleSide,depthWrite:false});   // dunkler Rand, damit der Ring auch auf hellem Teppich zu sehen ist
 var RGEO2=[new THREE.RingGeometry(0.215,0.235,30),new THREE.RingGeometry(0.15,0.166,24)];
-var GARTENPKT=[[12.5,18.5],[-3.5,9.5],[4,22],[24,8],[9,-3.5]];
+var GARTENPKT=[[12.5,18.5],[-3.5,9.5],[4,22],[24,8],[9,-3.5],[32.5,20.5]];
 function standBau(){navSicher();while(G_ringe.children.length)G_ringe.remove(G_ringe.children[0]);STAND.length=0;
   var s0=navNah(1.4,5.03,1.5,0);if(s0<0)return;var lab=NAV.lab[s0],c=NAV.c,nx=NAV.nx;
   function add(x,y,typ,R,T){var m=new THREE.Mesh(RGEO[typ==='tuer'?1:0],RMAT);m.rotation.x=-Math.PI/2;m.position.set(x,gh(x,y)+0.03,-y);m.renderOrder=4;G_ringe.add(m);m.add(new THREE.Mesh(RGEO2[typ==='tuer'?1:0],RMAT2));
@@ -925,7 +925,7 @@ function standBau(){navSicher();while(G_ringe.children.length)G_ringe.remove(G_r
   GARTENPKT.forEach(function(g){var k=navNah(g[0],g[1],2.0,lab);if(k<0)return;var z=navXY(k);
     if(!STAND.some(function(e){return Math.hypot(e.x-z[0],e.y-z[1])<2.4;}))add(z[0],z[1],'garten');});}
 function standZeig(){var w=(mode==='walk');G_ringe.visible=w;if(!w)return;
-  for(var i=0;i<STAND.length;i++){var S=STAND[i],d=Math.hypot(S.x-P.x,S.y-P.y);S.m.visible=d>0.75&&d<16;}}
+  for(var i=0;i<STAND.length;i++){var S=STAND[i],d=Math.hypot(S.x-P.x,S.y-P.y),k=Math.max(1,Math.min(6,d/7));S.m.visible=d>0.75&&d<(S.typ==='garten'?70:16);S.m.scale.set(k,k,1);}}
 /* erster fester Treffer auf dem Strahl: Glas, Ausgeblendetes, Ringe und die Zielmarke zählen nicht */
 function treffer(){var hits=ray.intersectObjects(scene.children,true);
   for(var i=0;i<hits.length;i++){var o=hits[i].object,m=o.material;if(!o.isMesh||o===marke||o.parent===G_ringe||(o.parent&&o.parent.parent===G_ringe)||!hits[i].face)continue;
