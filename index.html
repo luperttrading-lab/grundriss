@@ -71,7 +71,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <div id="room" class="pill"><b id="rname">Flur (Eingang)</b><span id="rinfo">4,03 m²</span></div>
 <canvas id="map" class="pill" title="Antippen: dorthin springen"></canvas>
 <div id="stick"><div id="knob"></div></div>
-<div id="hint" class="pill">Boden oder Tür antippen: dorthin laufen.<br>Wischen: umsehen. Knüppel links: von Hand.</div>
+<div id="hint" class="pill">Ring oder Boden antippen: dorthin laufen.<br>Wischen: umsehen. Knüppel links: von Hand.</div>
 <div id="btns">
   <button id="bFoto" type="button">Foto zum Raum</button>
   <button id="bZero" type="button">Eichen</button>
@@ -91,7 +91,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.7';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.8';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -766,7 +766,7 @@ var bLeer=document.getElementById('bLeer'),leer=false;
 function setLeer(v){leer=v;MOEB.forEach(function(m){m.visible=!v;});
   MOEBCOL.forEach(function(c){var i=COL.indexOf(c);if(v&&i>=0)COL.splice(i,1);else if(!v&&i<0)COL.push(c);});
   bLeer.textContent=v?'Möbel an':'Möbel aus';bLeer.classList.toggle('on',v);
-  NAV.alt=true;if(AUTO.pfad){var z=AUTO.ziel,cb=AUTO.fertig;if(!autoGeh(z[0],z[1],AUTO.v,cb))autoAus();}}
+  NAV.alt=true;standBau();if(AUTO.pfad){var z=AUTO.ziel,cb=AUTO.fertig;if(!autoGeh(z[0],z[1],AUTO.v,cb))autoAus();}}
 bLeer.addEventListener('click',function(){setLeer(!leer);});
 
 /* Fotos */
@@ -861,14 +861,14 @@ function navWeg(sx,sy,zx,zy){navSicher();
   return pts;}
 
 /* ============ Selbst laufen: Ziel antippen, Figur folgt dem Weg ============ */
-var AUTO={pfad:null,i:0,v:2.0,halt:0,ziel:null,fertig:null,ort:[0,0],tOrt:0,neu:0};
+var AUTO={pfad:null,i:0,v:2.0,halt:0,ziel:null,fertig:null,ort:[0,0],tOrt:0,neu:0,dreh:null};
 var marke=new THREE.Mesh(new THREE.RingGeometry(0.11,0.17,28),new THREE.MeshBasicMaterial({color:0xc8642e,transparent:true,opacity:0.92,side:THREE.DoubleSide,depthWrite:false}));
 marke.rotation.x=-Math.PI/2;marke.visible=false;marke.renderOrder=5;scene.add(marke);
 function autoGeh(x,y,v,fertig){var w=navWeg(P.x,P.y,x,y);if(!w)return false;
   var neu=(AUTO.pfad&&AUTO.ziel&&AUTO.ziel[0]===x&&AUTO.ziel[1]===y)?AUTO.neu:0;
   AUTO.pfad=w;AUTO.i=0;AUTO.v=v||2.0;AUTO.ziel=[x,y];AUTO.fertig=fertig||null;AUTO.ort=[P.x,P.y];AUTO.tOrt=uhr;AUTO.neu=neu;
   var e=w[w.length-1];marke.position.set(e[0],gh(e[0],e[1])+0.04,-e[1]);marke.visible=true;return true;}
-function autoAus(){AUTO.pfad=null;marke.visible=false;}
+function autoAus(){AUTO.pfad=null;AUTO.dreh=null;marke.visible=false;}
 function autoHalt(){autoAus();if(TOUR.an&&!TOUR.pause)tourPause();}        // Handeingabe, Sprung oder Ansichtswechsel
 function winkel(d){return Math.atan2(Math.sin(d),Math.cos(d));}
 function autoTick(dt){var A=AUTO,pts=A.pfad,v=A.v*dt;
@@ -887,17 +887,71 @@ function autoTick(dt){var A=AUTO,pts=A.pfad,v=A.v*dt;
       else{autoAus();say('Hier komme ich nicht weiter.',2500);}
       return;}
     A.ort=[P.x,P.y];A.tOrt=uhr;}}
-function tapWalk(cx,cy){var v=new THREE.Vector2(cx/window.innerWidth*2-1,-(cy/window.innerHeight)*2+1);ray.setFromCamera(v,camera);
-  var hits=ray.intersectObjects(scene.children,true),h=null;
-  for(var i=0;i<hits.length&&!h;i++){var o=hits[i].object,m=o.material;if(!o.isMesh||o===marke||!hits[i].face)continue;
-    if(m&&m.transparent&&m.opacity<0.5)continue;                                      // durch Glas hindurch tippen
-    var q=o,vis=true;while(q){if(!q.visible){vis=false;break;}q=q.parent;}if(vis)h=hits[i];}
+function tapWalk(cx,cy){var S=standTipp(cx,cy);if(S){standGeh(S);return;}
+  var v=new THREE.Vector2(cx/window.innerWidth*2-1,-(cy/window.innerHeight)*2+1);ray.setFromCamera(v,camera);var h=treffer();
   if(!h)return;
   var n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.dot(ray.ray.direction)>0)n.negate();
   var x=h.point.x,y=-h.point.z;
   if(Math.abs(n.y)<0.7){var nl=Math.hypot(n.x,n.z)||1;x+=n.x/nl*0.33;y-=n.z/nl*0.33;}  // Wand oder Schrank: Platz davor
   if(TOUR.an&&!TOUR.pause)tourPause();
   if(!autoGeh(x,y,2.0))say('Dorthin führt kein Weg.',2500);else dropHint();}
+
+/* ============ Standpunkte: Ringe am Boden wie in Foto-Rundgängen ============
+   Ein Ring je Tür und ein bis vier je Raum (der erste dort, wo ringsum am meisten Platz ist, weitere mit mindestens 2,4 m Abstand).
+   Wer einen Ring antippt, läuft hin und schaut danach in den Raum, nie auf eine Wand. */
+var STAND=[],G_ringe=new THREE.Group();scene.add(G_ringe);
+var RMAT=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.62,side:THREE.DoubleSide,depthWrite:false});
+var RGEO=[new THREE.RingGeometry(0.15,0.215,30),new THREE.RingGeometry(0.10,0.15,24)];
+var RMAT2=new THREE.MeshBasicMaterial({color:0x1d2428,transparent:true,opacity:0.5,side:THREE.DoubleSide,depthWrite:false});   // dunkler Rand, damit der Ring auch auf hellem Teppich zu sehen ist
+var RGEO2=[new THREE.RingGeometry(0.215,0.235,30),new THREE.RingGeometry(0.15,0.166,24)];
+var GARTENPKT=[[12.5,18.5],[-3.5,9.5],[4,22],[24,8],[9,-3.5]];
+function standBau(){navSicher();while(G_ringe.children.length)G_ringe.remove(G_ringe.children[0]);STAND.length=0;
+  var s0=navNah(1.4,5.03,1.5,0);if(s0<0)return;var lab=NAV.lab[s0],c=NAV.c,nx=NAV.nx;
+  function add(x,y,typ,R,T){var m=new THREE.Mesh(RGEO[typ==='tuer'?1:0],RMAT);m.rotation.x=-Math.PI/2;m.position.set(x,gh(x,y)+0.03,-y);m.renderOrder=4;G_ringe.add(m);m.add(new THREE.Mesh(RGEO2[typ==='tuer'?1:0],RMAT2));
+    STAND.push({x:x,y:y,typ:typ,R:R||null,T:T||null,m:m});}
+  DOORS.forEach(function(T){if(navNah(T.x,T.y,0.25,lab)>=0)add(T.x,T.y,'tuer',null,T);});
+  var RC=[];                                    // erst in jedem Raum der Hauptpunkt, danach die weiteren mit Abstand zu allen
+  ROOMS.forEach(function(R){if(R.id==='treppe')return;var cand=[],best=-1,bs=-1e9,q0=R.r[0],mx=(q0[0]+q0[2])/2,my=(q0[1]+q0[3])/2;
+    R.r.forEach(function(q){for(var j=Math.ceil((q[1]-NAV.y0)/c-0.5);j<=Math.floor((q[3]-NAV.y0)/c-0.5);j++)for(var i=Math.ceil((q[0]-NAV.x0)/c-0.5);i<=Math.floor((q[2]-NAV.x0)/c-0.5);i++){
+      var k=j*nx+i;if(!NAV.ok[k]||NAV.lab[k]!==lab)continue;var x=NAV.x0+(i+0.5)*c,y=NAV.y0+(j+0.5)*c,sc=Math.min(NAV.di[k],10)*10-Math.hypot(x-mx,y-my);
+      cand.push([x,y,NAV.di[k]]);if(sc>bs){bs=sc;best=cand.length-1;}}});
+    if(best<0)return;var p0=cand[best];
+    TOUR.liste.forEach(function(S){if(S.id===R.id&&S.p){var k0=navNah(S.p[0],S.p[1],1.0,lab);if(k0>=0)p0=navXY(k0);}});
+    add(p0[0],p0[1],'raum',R);RC.push([R,cand]);});
+  RC.forEach(function(rc){for(var n=0;n<3;n++){var bi=-1,bd=2.4;
+      rc[1].forEach(function(p,i){if(p[2]<4)return;var d=1e9;
+        STAND.forEach(function(e){d=Math.min(d,Math.hypot(p[0]-e.x,p[1]-e.y)+(e.typ==='tuer'?1.2:0));});if(d>bd){bd=d;bi=i;}});
+      if(bi<0)break;add(rc[1][bi][0],rc[1][bi][1],'raum',rc[0]);}});
+  GARTENPKT.forEach(function(g){var k=navNah(g[0],g[1],2.0,lab);if(k<0)return;var z=navXY(k);
+    if(!STAND.some(function(e){return Math.hypot(e.x-z[0],e.y-z[1])<2.4;}))add(z[0],z[1],'garten');});}
+function standZeig(){var w=(mode==='walk');G_ringe.visible=w;if(!w)return;
+  for(var i=0;i<STAND.length;i++){var S=STAND[i],d=Math.hypot(S.x-P.x,S.y-P.y);S.m.visible=d>0.75&&d<16;}}
+/* erster fester Treffer auf dem Strahl: Glas, Ausgeblendetes, Ringe und die Zielmarke zählen nicht */
+function treffer(){var hits=ray.intersectObjects(scene.children,true);
+  for(var i=0;i<hits.length;i++){var o=hits[i].object,m=o.material;if(!o.isMesh||o===marke||o.parent===G_ringe||(o.parent&&o.parent.parent===G_ringe)||!hits[i].face)continue;
+    if(m&&m.transparent&&m.opacity<0.5)continue;var q=o,vis=true;while(q){if(!q.visible){vis=false;break;}q=q.parent;}if(vis)return hits[i];}
+  return null;}
+function standTipp(cx,cy){ray.camera=camera;var L=[],v=new THREE.Vector3(),cam=camera.position,brenn=window.innerHeight/2/Math.tan(camera.fov*Math.PI/360),i;
+  for(i=0;i<STAND.length;i++){var S=STAND[i];if(!S.m.visible)continue;v.copy(S.m.position).project(camera);if(v.z>1||v.z<-1)continue;
+    var px=(v.x+1)/2*window.innerWidth,py=(1-v.y)/2*window.innerHeight,d=Math.hypot(px-cx,py-cy),e=S.m.position.distanceTo(cam);
+    if(d<Math.max(40,0.3/e*brenn))L.push([d,S,e]);}
+  L.sort(function(a,b){return a[0]-b[0];});
+  for(i=0;i<L.length;i++){ray.set(cam,L[i][1].m.position.clone().sub(cam).normalize());var h=treffer();if(!h||h.distance>L[i][2]-0.2)return L[i][1];}   // nicht hinter einer Wand
+  return null;}
+function inWand(x,y){for(var i=0;i<COL.length;i++){var c=COL[i];if(x>=c[0]&&x<=c[2]&&y>=c[1]&&y<=c[3])return true;}return false;}
+function standBlick(S,sx,sy){                       // Blickrichtung nach der Ankunft; null = so bleiben
+  if(S.typ==='tuer'){var T=S.T;return T.ax==='x'?(sy>T.y?-Math.PI/2:Math.PI/2):(sx>T.x?Math.PI:0);}   // durch die Tür, weg von der Seite, von der man kam
+  if(S.typ==='garten')return Math.atan2(6-S.y,8.5-S.x);                                                 // zum Haus
+  var n=36,fr=[],i,k,best=0,bs=-1;
+  for(i=0;i<n;i++){var a=i*2*Math.PI/n,ca=Math.cos(a),sa=Math.sin(a),d=0;while(d<15){var x=S.x+ca*(d+0.1),y=S.y+sa*(d+0.1);if(roomAt(x,y)!==S.R||inWand(x,y))break;d+=0.1;}fr.push(d);}
+  function sc(j){return fr[(j+n-1)%n]+2*fr[(j+n)%n]+fr[(j+1)%n];}
+  for(i=0;i<n;i++){k=sc(i);if(k>bs){bs=k;best=i;}}
+  var jetzt=Math.round(winkel(P.a)/(2*Math.PI/n));if(sc(jetzt)>=0.75*bs)return null;                    // schaut schon in den Raum
+  return best*2*Math.PI/n;}
+function standGeh(S){if(TOUR.an&&!TOUR.pause)tourPause();var sx=P.x,sy=P.y;
+  if(!autoGeh(S.x,S.y,2.0,function(){if(uhr>=AUTO.halt)AUTO.dreh=standBlick(S,sx,sy);}))say('Dorthin führt kein Weg.',2500);else dropHint();}
+function drehTick(dt){if(uhr<AUTO.halt){AUTO.dreh=null;return;}var da=winkel(AUTO.dreh-P.a);if(Math.abs(da)<0.02){AUTO.dreh=null;return;}
+  var st=da*Math.min(1,4*dt),mx=2.2*dt;if(Math.abs(st)<0.012)st=da<0?-0.012:0.012;P.a+=Math.max(-mx,Math.min(mx,st));P.pitch+=(-0.04-P.pitch)*Math.min(1,1.5*dt);}
 
 /* ============ Geführter Rundgang ============
    Feste Reihenfolge der Räume. Der Halt in jedem Raum ist die Stelle mit dem meisten Platz ringsum, dort ein Rundumblick. */
@@ -975,9 +1029,9 @@ function sim(dt){uhr+=dt;if(mode!=='walk')return;
   if(tilt.on&&tilt.seen&&!tilt.zero){var tr=dz(tilt.roll-tilt.r0,4,22);f+=dz(tilt.pitch-tilt.p0,5,20);P.a-=tr*1.6*dt;if(tr!==0)hand=true;}
   if(hand)AUTO.halt=uhr+2.5;
   var l=Math.hypot(f,s);if(l>1){f/=l;s/=l;}
-  var selbst=!!AUTO.pfad||(TOUR.an&&!TOUR.pause);
+  var selbst=!!AUTO.pfad||AUTO.dreh!==null||(TOUR.an&&!TOUR.pause);
   if(selbst&&l>0.25){autoHalt();selbst=false;}            // Handeingabe geht vor
-  if(selbst){ if(AUTO.pfad)autoTick(dt); if(TOUR.an&&!TOUR.pause)tourTick(dt); }
+  if(selbst){ if(AUTO.pfad)autoTick(dt); else if(AUTO.dreh!==null)drehTick(dt); if(TOUR.an&&!TOUR.pause)tourTick(dt); }
   else {
     var dreht=Math.abs(P.a-prevA)/Math.max(dt,0.001);
     if(HILFE.an){ if(l>0.02)tuerHilfe(f,s,dt); else if(dreht>0.12)wandAbstand(dt); }
@@ -987,7 +1041,7 @@ function sim(dt){uhr+=dt;if(mode!=='walk')return;
   prevA=P.a;
   P.x=Math.max(-20,Math.min(48,P.x));P.y=Math.max(-18,Math.min(40,P.y));
 }
-function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;sim(dt);
+function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;sim(dt);standZeig();
   if(mode==='walk'){
     if(marke.visible){var mk=1+0.14*Math.sin(now/170);marke.scale.set(mk,mk,1);}
     camera.position.set(P.x,EYE+gh(P.x,P.y),-P.y);camera.rotation.set(P.pitch,P.a-Math.PI/2,0);
@@ -1002,6 +1056,7 @@ function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;sim(dt);
     rinfo.textContent=R.area?fmt(R.area)+' laut Bauplan':(R.id==='garten'?'Grundstück 1.711 m²':(R.id==='treppe'?'15 Steigungen nach oben, 13 in den Keller':'außen'));
     bFoto.style.display=R.fotos?'block':'none';bFoto.textContent=R.fotos&&R.fotos.length>1?'Fotos zum Raum ('+R.fotos.length+')':'Foto zum Raum';}
   drawMap();renderer.render(scene,camera);requestAnimationFrame(frame);}
+standBau();
 requestAnimationFrame(frame);
 
 /* ============ Updates für die eigenständige Seite (Home-Bildschirm): Netz zuerst, aktive Prüfung, Meldung ============ */
@@ -1040,7 +1095,7 @@ if(EIGEN){
 }
 
 /* Für Prüfungen von außen */
-window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,sim:sim,tapWalk:tapWalk,roomAt:roomAt,zeit:function(){return uhr;}};
+window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,sim:sim,tapWalk:tapWalk,STAND:STAND,standBau:standBau,standTipp:standTipp,standGeh:standGeh,roomAt:roomAt,zeit:function(){return uhr;}};
 </script>
 </body>
 </html>
