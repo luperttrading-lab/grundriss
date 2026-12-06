@@ -91,7 +91,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '2.8';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '2.9';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -279,7 +279,7 @@ function wall(x0,y0,x1,y1,ops,o){
       } else bx(k,MAT.klinker);
     } else box(r[0],r[1],r[2],r[3],z0,z1,m);
   }
-  function col(a,b){ if(b-a<1e-4)return; var r=alongX?[a,y0,b,y1]:[x0,a,x1,b]; COL.push(r); }
+  function col(a,b,glas){ if(b-a<1e-4)return; var r=alongX?[a,y0,b,y1]:[x0,a,x1,b]; if(glas)r.glas=1; COL.push(r); }
   var cur=A;
   ops.forEach(function(p){
     seg(cur,p.a,0,top,mat); col(cur,p.a); if(p.a>cur)MAPW.push(alongX?[cur,y0,p.a,y1]:[x0,cur,x1,p.a]);
@@ -293,7 +293,7 @@ function wall(x0,y0,x1,y1,ops,o){
       part(p.a,p.a+f,sill,head,MAT.rahmen); part(p.b-f,p.b,sill,head,MAT.rahmen);
       part(p.a,p.b,sill,sill+f,MAT.rahmen); part(p.a,p.b,head-f,head,MAT.rahmen);
       if(p.b-p.a>1.2) part((p.a+p.b)/2-f/2,(p.a+p.b)/2+f/2,sill,head,MAT.rahmen);
-      col(p.a,p.b); MAPW.push((alongX?[p.a,mid-0.04,p.b,mid+0.04]:[mid-0.04,p.a,mid+0.04,p.b]).concat(['g']));
+      col(p.a,p.b,1); MAPW.push((alongX?[p.a,mid-0.04,p.b,mid+0.04]:[mid-0.04,p.a,mid+0.04,p.b]).concat(['g']));
     } else if(p.k==='tuer'){
       DOORS.push(alongX?{x:(p.a+p.b)/2,y:(y0+y1)/2,ax:'x',w:p.b-p.a,t:y1-y0}:{x:(x0+x1)/2,y:(p.a+p.b)/2,ax:'y',w:p.b-p.a,t:x1-x0});
       var fm=p.fm||MAT.eiche; part(p.a,p.a+f,0,head,fm,alongX?(y1-y0)+0.03:(x1-x0)+0.03); part(p.b-f,p.b,0,head,fm,alongX?(y1-y0)+0.03:(x1-x0)+0.03);
@@ -326,7 +326,7 @@ wall(0.415,7.155,3.74,7.395);                                   // Wohnen | Trep
   box(xg-0.03,yb-0.03,xg+0.03,yb,0,ht,MAT.dunkel);                                   // Profil am Wandpfeiler
   [[y1,hd],[y2,hd],[y1,0.03],[y2,0.03]].forEach(function(b){box(xg-0.015,b[0]-0.06,xg+0.015,b[0]+0.06,b[1]-0.03,b[1]+0.03,MAT.schwarz);}); // Beschläge
   DOORS.push({x:xg,y:(y1+y2)/2,ax:'y',w:y2-y1,t:0.1});
-  COL.push([3.64,ya,3.74,y1],[3.64,y2,3.74,yb]); MAPW.push([xg-0.04,ya,xg+0.04,y1,'g'],[xg-0.04,y2,xg+0.04,yb,'g']);
+  COL.push([3.64,ya,3.74,y1],[3.64,y2,3.74,yb]); COL[COL.length-1].glas=COL[COL.length-2].glas=1; MAPW.push([xg-0.04,ya,xg+0.04,y1,'g'],[xg-0.04,y2,xg+0.04,yb,'g']);
   box(xg-1.0,y1-0.006,xg,y1+0.006,0.012,hd-0.006,MAT.glas);                           // Türflügel: Bänder an der Wandseite, in den Flur geöffnet (grober Grundriss)
   box(xg-0.92,y1-0.03,xg-0.88,y1+0.03,0.95,1.25,MAT.chrom);                           // Griff
 })();
@@ -892,7 +892,7 @@ function tapWalk(cx,cy){var S=standTipp(cx,cy);if(S){standGeh(S);return;}
   if(!h)return;
   var n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.dot(ray.ray.direction)>0)n.negate();
   var x=h.point.x,y=-h.point.z;
-  if(Math.abs(n.y)<0.7){var nl=Math.hypot(n.x,n.z)||1;x+=n.x/nl*0.33;y-=n.z/nl*0.33;}  // Wand oder Schrank: Platz davor
+  if(Math.abs(n.y)<0.7){var nl=Math.hypot(n.x,n.z)||1;x+=n.x/nl*0.9;y-=n.z/nl*0.9;}    // Wand oder Schrank: 90 cm davor
   if(TOUR.an&&!TOUR.pause)tourPause();
   if(!autoGeh(x,y,2.0))say('Dorthin führt kein Weg.',2500);else dropHint();}
 
@@ -952,6 +952,31 @@ function standGeh(S){if(TOUR.an&&!TOUR.pause)tourPause();var sx=P.x,sy=P.y;
   if(!autoGeh(S.x,S.y,2.0,function(){if(uhr>=AUTO.halt)AUTO.dreh=standBlick(S,sx,sy);}))say('Dorthin führt kein Weg.',2500);else dropHint();}
 function drehTick(dt){if(uhr<AUTO.halt){AUTO.dreh=null;return;}var da=winkel(AUTO.dreh-P.a);if(Math.abs(da)<0.02){AUTO.dreh=null;return;}
   var st=da*Math.min(1,4*dt),mx=2.2*dt;if(Math.abs(st)<0.012)st=da<0?-0.012:0.012;P.a+=Math.max(-mx,Math.min(mx,st));P.pitch+=(-0.04-P.pitch)*Math.min(1,1.5*dt);}
+
+/* ============ Wandschutz ============
+   Wer von Hand näher als 60 cm vor eine Wand gerät und sie ansieht, dessen Blick dreht von selbst dorthin, wo der Raum offen ist.
+   Mit Knüppel nach vorn läuft man dadurch an der Wand entlang oder zurück in den Raum, statt an ihr zu kleben.
+   Nicht bei Fenstern (hinaussehen ist gewollt) und nicht gegen den Nutzer: Wer den Blick selbst zur Wand wischt, behält ihn,
+   bis er 50 cm weitergegangen ist. */
+var SCHUTZ={an:true,nah:0.6,t:0,ziel:null,aus:false,ort:[0,0]};
+function sicht(x,y,a){var ca=Math.cos(a),sa=Math.sin(a),best=1e9,glas=false;        // freie Strecke bis zur nächsten Wand (Strahl gegen die Rechtecke)
+  for(var i=0;i<COL.length;i++){var c=COL[i],t0=-1e9,t1=1e9,u,w;
+    if(Math.abs(ca)<1e-9){if(x<c[0]||x>c[2])continue;}else{u=(c[0]-x)/ca;w=(c[2]-x)/ca;if(u>w){var h=u;u=w;w=h;}if(u>t0)t0=u;if(w<t1)t1=w;}
+    if(Math.abs(sa)<1e-9){if(y<c[1]||y>c[3])continue;}else{u=(c[1]-y)/sa;w=(c[3]-y)/sa;if(u>w){var h2=u;u=w;w=h2;}if(u>t0)t0=u;if(w<t1)t1=w;}
+    if(t0>t1||t1<0)continue;var t=t0>0?t0:0;if(t<best){best=t;glas=!!c.glas;}}
+  return {d:best,glas:glas};}
+function schutzTick(dt,f,l,hand){var S=SCHUTZ;if(!S.an)return;
+  if(look.id!==null||hand){S.t=0;S.ziel=null;if(look.id!==null&&look.mv>12){S.aus=true;S.ort=[P.x,P.y];}return;}   // der Nutzer dreht selbst
+  if(S.aus){if(Math.hypot(P.x-S.ort[0],P.y-S.ort[1])<0.5)return;S.aus=false;}
+  if(l>0.02&&f<-0.2){S.t=0;S.ziel=null;return;}                                                                     // rückwärts: nicht eingreifen
+  if(S.ziel===null){var v=sicht(P.x,P.y,P.a);if(v.glas||v.d>=S.nah){S.t=0;return;}
+    S.t+=dt;if(S.t<(l>0.3?0.12:0.35))return;S.t=0;
+    var n=36,fr=[],i,best=-1,bs=-1e9;for(i=0;i<n;i++)fr.push(Math.min(6,sicht(P.x,P.y,P.a+i*2*Math.PI/n).d));
+    for(i=1;i<n;i++){var sm=(fr[(i+n-1)%n]+2*fr[i]+fr[(i+1)%n])/4,sc=sm-0.6*Math.min(i,n-i)*2*Math.PI/n;if(sc>bs){bs=sc;best=i;}}   // weit offen, aber möglichst wenig drehen
+    if(best<0||fr[best]<Math.max(1.2,2*v.d))return;                                                                 // nirgends deutlich offener (Kammer)
+    S.ziel=P.a+winkel(best*2*Math.PI/n);}
+  var da=winkel(S.ziel-P.a);if(Math.abs(da)<0.03){S.ziel=null;return;}
+  var st=da*Math.min(1,3.5*dt),mx=1.9*dt;if(Math.abs(st)<0.01)st=da<0?-0.01:0.01;P.a+=Math.max(-mx,Math.min(mx,st));}
 
 /* ============ Geführter Rundgang ============
    Feste Reihenfolge der Räume. Der Halt in jedem Raum ist die Stelle mit dem meisten Platz ringsum, dort ein Rundumblick. */
@@ -1033,6 +1058,7 @@ function sim(dt){uhr+=dt;if(mode!=='walk')return;
   if(selbst&&l>0.25){autoHalt();selbst=false;}            // Handeingabe geht vor
   if(selbst){ if(AUTO.pfad)autoTick(dt); else if(AUTO.dreh!==null)drehTick(dt); if(TOUR.an&&!TOUR.pause)tourTick(dt); }
   else {
+    schutzTick(dt,f,l,hand);
     var dreht=Math.abs(P.a-prevA)/Math.max(dt,0.001);
     if(HILFE.an){ if(l>0.02)tuerHilfe(f,s,dt); else if(dreht>0.12)wandAbstand(dt); }
     var v=2.3*dt,ca=Math.cos(P.a),sa=Math.sin(P.a);
@@ -1095,7 +1121,7 @@ if(EIGEN){
 }
 
 /* Für Prüfungen von außen */
-window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,sim:sim,tapWalk:tapWalk,STAND:STAND,standBau:standBau,standTipp:standTipp,standGeh:standGeh,roomAt:roomAt,zeit:function(){return uhr;}};
+window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,sim:sim,tapWalk:tapWalk,STAND:STAND,SCHUTZ:SCHUTZ,sicht:sicht,stick:stick,look:look,standBau:standBau,standTipp:standTipp,standGeh:standGeh,roomAt:roomAt,zeit:function(){return uhr;}};
 </script>
 </body>
 </html>
