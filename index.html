@@ -77,6 +77,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
   <button id="bZero" type="button">Eichen</button>
   <button id="bTilt" type="button">Neigen</button>
   <button id="bLeer" type="button">Möbel aus</button>
+  <button id="bEnde" type="button" style="display:none">Beenden</button>
   <button id="bTour" type="button">Rundgang</button>
   <button id="bView" type="button">Von oben</button>
 </div>
@@ -91,7 +92,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '3.1';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '3.2';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -800,13 +801,13 @@ var NAV={x0:-20,y0:-18,nx:680,ny:580,c:0.1,rand:RADIUS+0.07,moeb:0.10,ok:null,di
 var PEN=[9,1.4,0.7,0.3,0.1];                  // Zuschlag bei 1, 2, 3, 4 Zellen Abstand zum Hindernis
 /* Stellflächen: Von Hand läuft man durch Möbel hindurch (nur Wände halten auf). Für den selbst gesuchten Weg zählt alles als
    Hindernis, was sichtbar ist und in Körperhöhe steht: Möbel, Küche, Bäder, Kamine, Säulen, Bäume, Hecken, Autos. */
-function navHind(){var L=[],B=new THREE.Box3();G.house.updateMatrixWorld(true);
+function navHind(){var L=[],B=new THREE.Box3();NAV.hoch=[];G.house.updateMatrixWorld(true);
   G.house.children.forEach(function(o){if(!o.visible||o.userData.bau)return;
     if(o.isMesh&&(o.geometry.type==='PlaneGeometry'||(o.material&&o.material.transparent&&o.material.opacity<0.5)))return;
     B.setFromObject(o);if(B.isEmpty())return;
     var x0=B.min.x,x1=B.max.x,y0=-B.max.z,y1=-B.min.z,g=gh((x0+x1)/2,(y0+y1)/2);
     if(B.max.y-g<0.25||B.min.y-g>1.45||(x1-x0)*(y1-y0)>40)return;       // liegt flach am Boden, hängt über Kopf oder ist eine Platte
-    L.push([x0,y0,x1,y1]);});
+    L.push([x0,y0,x1,y1]);if(B.max.y-g>1.5)NAV.hoch.push([x0,y0,x1,y1]);});   // höher als 1,5 m: verdeckt die Sicht
   return L;}
 function navBau(){var nx=NAV.nx,ny=NAV.ny,N=nx*ny,c=NAV.c,m,ok=new Uint8Array(N),i,j,k;ok.fill(1);
   var HIN=COL.concat(navHind());NAV.hin=HIN;
@@ -916,7 +917,7 @@ function standBau(){navSicher();while(G_ringe.children.length)G_ringe.remove(G_r
       var k=j*nx+i;if(!NAV.ok[k]||NAV.lab[k]!==lab)continue;var x=NAV.x0+(i+0.5)*c,y=NAV.y0+(j+0.5)*c,sc=Math.min(NAV.di[k],10)*10-Math.hypot(x-mx,y-my);
       cand.push([x,y,NAV.di[k]]);if(sc>bs){bs=sc;best=cand.length-1;}}});
     if(best<0)return;var p0=cand[best];
-    TOUR.liste.forEach(function(S){if(S.id===R.id&&S.p){var k0=navNah(S.p[0],S.p[1],1.0,lab);if(k0>=0)p0=navXY(k0);}});
+    TOUR.liste.forEach(function(S){if(S.id===R.id&&S.p){var sp=S.ring||S.p,k0=navNah(sp[0],sp[1],1.0,lab);if(k0>=0)p0=navXY(k0);}});
     add(p0[0],p0[1],'raum',R);RC.push([R,cand]);});
   RC.forEach(function(rc){for(var n=0;n<3;n++){var bi=-1,bd=2.4;
       rc[1].forEach(function(p,i){if(p[2]<4)return;var d=1e9;
@@ -980,44 +981,73 @@ function schutzTick(dt,f,l,hand){var S=SCHUTZ;if(!S.an)return;
 
 /* ============ Geführter Rundgang ============
    Feste Reihenfolge der Räume. Der Halt in jedem Raum ist die Stelle mit dem meisten Platz ringsum, dort ein Rundumblick. */
-var TOUR={an:false,pause:false,i:0,phase:'',vor:0,rest:0,cache:{},
-  liste:[{id:'diele',p:[2.45,5.03]},{id:'essen'},{id:'wohnen'},{id:'arbeiten'},{id:'kochen'},{id:'bad1'},{id:'bad2'},{id:'schlafen'},{id:'kind2'},{id:'kind1'},{id:'terrasse'},
-         {name:'Garten',p:[12.5,18.5],blick:[10.5,8.5]}]};
-var bTour=document.getElementById('bTour');
-function tourKnopf(){bTour.textContent=!TOUR.an?'Rundgang':(TOUR.pause?'Weiter':'Pause');bTour.classList.toggle('on',TOUR.an&&!TOUR.pause);}
+var TOUR={an:false,pause:false,i:0,phase:'',vor:0,rest:0,w1:0,w2:0,cache:{},
+  // Start unten im Garten mit Blick aufs Haus, dann über die Terrasse hinein. Reihenfolge = kürzester Weg durch alle Räume.
+  liste:[{name:'Garten',p:[32.5,20.5],blick:[8.5,6.5]},{id:'terrasse'},{id:'wohnen'},{id:'essen'},{id:'diele',p:[3.3,5.03],ring:[2.45,5.03]},{id:'arbeiten'},{id:'kochen'},
+         {id:'bad1'},{id:'bad2'},{id:'schlafen'},{id:'kind2'},{id:'kind1'}]};
+var bTour=document.getElementById('bTour'),bEnde=document.getElementById('bEnde');
+function tourKnopf(){bTour.textContent=!TOUR.an?'Rundgang':(TOUR.pause?'Weiter':'Pause');bTour.classList.toggle('on',TOUR.an&&!TOUR.pause);bEnde.style.display=TOUR.an?'block':'none';}
 function tourRaum(S){if(S.name)return S.name;for(var i=0;i<ROOMS.length;i++)if(ROOMS[i].id===S.id)return ROOMS[i].name;return S.id;}
+/* Bester Standpunkt im Raum: von dort liegt in einem Blickfächer von 102° möglichst viel Raumfläche (das ist eine Ecke, wie beim Maklerfoto).
+   Liefert [x,y,a0,a1]; die Kamera schwenkt innerhalb a0..a1. fix = Standpunkt vorgegeben, nur der Fächer wird gesucht. */
+function tourSicht(R,lab,fix){var c=NAV.c,X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9;
+  R.r.forEach(function(q){X0=Math.min(X0,q[0]);Y0=Math.min(Y0,q[1]);X1=Math.max(X1,q[2]);Y1=Math.max(Y1,q[3]);});
+  var i0=Math.floor((X0-NAV.x0)/c),j0=Math.floor((Y0-NAV.y0)/c),w=Math.floor((X1-NAV.x0)/c)-i0+1,h=Math.floor((Y1-NAV.y0)/c)-j0+1,M=new Uint8Array(w*h),i,j,k;
+  function zu(L,x,y){for(var n=0;n<L.length;n++){var r=L[n];if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return true;}return false;}
+  for(j=0;j<h;j++)for(i=0;i<w;i++){var x=NAV.x0+(i0+i+0.5)*c,y=NAV.y0+(j0+j+0.5)*c;if(zu(R.r,x,y)&&!zu(COL,x,y)&&!zu(NAV.hoch||[],x,y))M[j*w+i]=1;}
+  var T=DOORS.filter(function(d){return d.x>=X0-0.4&&d.x<=X1+0.4&&d.y>=Y0-0.4&&d.y<=Y1+0.4&&(zu(R.r,d.x+0.45,d.y)||zu(R.r,d.x-0.45,d.y)||zu(R.r,d.x,d.y+0.45)||zu(R.r,d.x,d.y-0.45));});
+  var N=120,NW=34,dw=2*Math.PI/N,CA=[],SA=[];for(k=0;k<N;k++){CA.push(Math.cos(k*dw));SA.push(Math.sin(k*dw));}
+  function wert(x,y){var A=[],s=0,n,d,best=0,bs=-1;
+    for(n=0;n<N;n++){for(d=0;d<15;d+=0.1){var ii=Math.floor((x+CA[n]*(d+0.1)-NAV.x0)/c)-i0,jj=Math.floor((y+SA[n]*(d+0.1)-NAV.y0)/c)-j0;if(ii<0||jj<0||ii>=w||jj>=h||!M[jj*w+ii])break;}A.push(d*d);}
+    for(n=0;n<NW;n++)s+=A[n];for(n=0;n<N;n++){if(s>bs){bs=s;best=n;}s+=A[(n+NW)%N]-A[n];}
+    return [bs,best];}
+  if(fix){var f=wert(fix[0],fix[1]);return [fix[0],fix[1],(f[1]-0.5)*dw,(f[1]-0.5+NW)*dw];}
+  var res=null,top=-1;
+  R.r.forEach(function(q){for(var j=Math.ceil((q[1]-NAV.y0)/c-0.5);j<=Math.floor((q[3]-NAV.y0)/c-0.5);j+=2)for(var i=Math.ceil((q[0]-NAV.x0)/c-0.5);i<=Math.floor((q[2]-NAV.x0)/c-0.5);i+=2){
+    var k=j*NAV.nx+i;if(!NAV.ok[k]||NAV.lab[k]!==lab)continue;var x=NAV.x0+(i+0.5)*c,y=NAV.y0+(j+0.5)*c,v=wert(x,y),di=NAV.di[k],dT=4;
+    T.forEach(function(d){dT=Math.min(dT,Math.hypot(d.x-x,d.y-y));});
+    var sc=v[0]*(di>=3?1:(di===2?0.85:0.7))*(1-0.15*dT/4);                    // Abstand zur Wand halten, bei Gleichstand die Ecke an der Tür
+    if(sc>top){top=sc;res=[x,y,(v[1]-0.5)*dw,(v[1]-0.5+NW)*dw];}}});
+  return res;}
 function tourPunkt(S){navSicher();var s=navNah(P.x,P.y,0.8,0);if(s<0)return null;var lab=NAV.lab[s],key=(S.id||S.name)+'|'+NAV.ver+'|'+lab;
-  if(TOUR.cache[key]!==undefined)return TOUR.cache[key];var res=null;
-  if(S.p){var k0=navNah(S.p[0],S.p[1],3.0,lab);res=k0<0?null:navXY(k0);}
-  else{var R=null,i;for(i=0;i<ROOMS.length;i++)if(ROOMS[i].id===S.id)R=ROOMS[i];
-    if(R){var q0=R.r[0],mx=(q0[0]+q0[2])/2,my=(q0[1]+q0[3])/2,best=-1,bs=-1e9,c=NAV.c;
-      R.r.forEach(function(q){for(var j=Math.ceil((q[1]-NAV.y0)/c-0.5);j<=Math.floor((q[3]-NAV.y0)/c-0.5);j++)for(var i=Math.ceil((q[0]-NAV.x0)/c-0.5);i<=Math.floor((q[2]-NAV.x0)/c-0.5);i++){
-        var k=j*NAV.nx+i;if(!NAV.ok[k]||NAV.lab[k]!==lab)continue;var x=NAV.x0+(i+0.5)*c,y=NAV.y0+(j+0.5)*c,sc=Math.min(NAV.di[k],10)*10-Math.hypot(x-mx,y-my);if(sc>bs){bs=sc;best=k;}}});
-      res=best<0?null:navXY(best);}}
+  if(TOUR.cache[key]!==undefined)return TOUR.cache[key];var res=null,R=null,i,z=null;
+  for(i=0;i<ROOMS.length;i++)if(ROOMS[i].id===S.id)R=ROOMS[i];
+  if(S.p){var k0=navNah(S.p[0],S.p[1],3.0,lab);z=k0<0?null:navXY(k0);}
+  if(S.p&&!z)res=null;
+  else if(S.blick){var m=Math.atan2(S.blick[1]-z[1],S.blick[0]-z[0]);res=[z[0],z[1],m-0.55,m+0.55];}
+  else if(R)res=tourSicht(R,lab,z);
   TOUR.cache[key]=res;return res;}
 function tourZu(i){for(;i<TOUR.liste.length;i++){var S=TOUR.liste[i],z=tourPunkt(S);TOUR.i=i;TOUR.phase='geh';
     if(z&&Math.hypot(z[0]-P.x,z[1]-P.y)<0.25){autoAus();tourDa();return;}
-    if(z&&autoGeh(z[0],z[1],1.4,tourDa))return;}
+    if(z&&autoGeh(z[0],z[1],roomAt(P.x,P.y)===GARTEN?2.6:1.4,tourDa))return;}             // im Garten zügig, im Haus gemächlich
   tourEnde();}
-function tourDa(){var S=TOUR.liste[TOUR.i];TOUR.phase='schau';
-  if(S.blick){TOUR.vor=winkel(Math.atan2(S.blick[1]-P.y,S.blick[0]-P.x)-0.6-P.a);TOUR.rest=1.2;}else{TOUR.vor=0;TOUR.rest=2*Math.PI;}
+function tourDa(){var S=TOUR.liste[TOUR.i],z=tourPunkt(S);TOUR.phase='schau';
+  var hf=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),W=z[3]-z[2],c0,c1;   // hf = waagrechter Bildwinkel: das Bild bleibt im Fächer
+  if(W>hf+0.4){c0=z[2]+hf/2+0.1;c1=z[3]-hf/2-0.1;}else{c0=(z[2]+z[3])/2-0.1;c1=c0+0.2;}
+  if(Math.abs(winkel(c1-P.a))<Math.abs(winkel(c0-P.a))){var q=c0;c0=c1;c1=q;}             // an dem Rand anfangen, der näher liegt
+  TOUR.vor=winkel(c0-P.a);TOUR.rest=c1-c0;TOUR.w1=0.8;TOUR.w2=1.0;
   say('Rundgang '+(TOUR.i+1)+' von '+TOUR.liste.length+' · '+tourRaum(S),3200);}
 function tourTick(dt){
   if(TOUR.phase==='geh'){if(!AUTO.pfad)tourZu(TOUR.i+1);return;}                    // Weg verloren: nächster Halt
   if(uhr<AUTO.halt)return;                                                           // der Nutzer sieht sich gerade selbst um
   P.pitch+=(-0.04-P.pitch)*Math.min(1,1.5*dt);
-  if(Math.abs(TOUR.vor)>0.01){var a=Math.max(-1.8*dt,Math.min(1.8*dt,TOUR.vor));P.a+=a;TOUR.vor-=a;return;}
-  var st=Math.min(0.8*dt,TOUR.rest);P.a+=st;TOUR.rest-=st;
-  if(TOUR.rest<=1e-4)tourZu(TOUR.i+1);}
-function tourPause(){TOUR.pause=true;autoAus();tourKnopf();say('Rundgang angehalten. „Weiter“ setzt ihn fort.',3000);}
-function tourEnde(){TOUR.an=false;TOUR.pause=false;autoAus();tourKnopf();say('Rundgang beendet.',3500);}
-function tourStart(){if(mode!=='walk')setMode('walk');TOUR.an=true;TOUR.pause=false;tourKnopf();dropHint();tourZu(0);}
+  if(Math.abs(TOUR.vor)>0.01){var a=Math.max(-1.5*dt,Math.min(1.5*dt,TOUR.vor));P.a+=a;TOUR.vor-=a;return;}
+  if(TOUR.w1>0){TOUR.w1-=dt;return;}
+  if(Math.abs(TOUR.rest)>1e-4){var st=Math.max(-0.22*dt,Math.min(0.22*dt,TOUR.rest));P.a+=st;TOUR.rest-=st;return;}   // langsamer Schwenk über den Raum
+  if(TOUR.w2>0){TOUR.w2-=dt;return;}
+  tourZu(TOUR.i+1);}
+function tourPause(){TOUR.pause=true;autoAus();tourKnopf();say('Rundgang angehalten. „Weiter“ setzt ihn fort,<br>„Beenden“ hört auf.',3500);}
+function tourEnde(fertig){TOUR.an=false;TOUR.pause=false;autoAus();tourKnopf();say(fertig===false?'Rundgang beendet.':'Rundgang zu Ende. „Rundgang“ startet ihn neu.',3500);}
+function tourStart(){if(mode!=='walk')setMode('walk');autoAus();var S=TOUR.liste[0];
+  P.x=S.p[0];P.y=S.p[1];P.a=Math.atan2(S.blick[1]-P.y,S.blick[0]-P.x);P.pitch=0.03;collide();   // Start: unten im Garten, Blick aufs Haus
+  TOUR.an=true;TOUR.pause=false;tourKnopf();dropHint();tourZu(0);}
 bTour.addEventListener('click',function(){
   if(!TOUR.an){tourStart();return;}
   if(!TOUR.pause){tourPause();return;}
   if(mode!=='walk')setMode('walk');TOUR.pause=false;tourKnopf();
-  if(TOUR.phase==='schau'){var z=tourPunkt(TOUR.liste[TOUR.i]);if(z&&Math.hypot(z[0]-P.x,z[1]-P.y)<0.6)return;}   // steht noch am Halt: Rundumblick geht weiter
+  if(TOUR.phase==='schau'){var z=tourPunkt(TOUR.liste[TOUR.i]);if(z&&Math.hypot(z[0]-P.x,z[1]-P.y)<0.6){tourDa();return;}}   // steht noch am Halt: Schwenk von vorn
   tourZu(TOUR.i);});
+bEnde.addEventListener('click',function(){tourEnde(false);});
 
 /* Größe */
 function resize(){var w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=(w<h)?78:68;camera.updateProjectionMatrix();mapSize();}
@@ -1048,8 +1078,8 @@ function wandAbstand(dt){var K=0.95,vx=0,vy=0;
   var m=Math.hypot(vx,vy);if(m<0.06)return;var sp=Math.min(0.8,0.9*m)*dt;P.x+=vx/m*sp;P.y+=vy/m*sp;collide();}
 var uhr=0;   // Laufzeit der Begehung in Sekunden, treibt Wartezeiten und Rundgang
 function sim(dt){uhr+=dt;if(mode!=='walk')return;
-  var f=-stick.y,s=0,hand=false,dr=dz(stick.x,0.18,1);   // Knüppel: vor/zurück läuft, links/rechts dreht nur (kein Seitwärtsgehen)
-  if(dr!==0){P.a-=dr*1.8*dt;hand=true;}
+  var f=-stick.y*0.74,s=0,hand=false,dr=dz(stick.x,0.18,1);   // 0,74 × 2,3 = 1,7 m/s   // Knüppel: vor/zurück läuft, links/rechts dreht nur (kein Seitwärtsgehen)
+  if(dr!==0){P.a-=dr*1.3*dt;hand=true;}
   if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
   if(keys.ArrowLeft){P.a+=1.9*dt;hand=true;}if(keys.ArrowRight){P.a-=1.9*dt;hand=true;}
   if(tilt.on&&tilt.seen&&!tilt.zero){var tr=dz(tilt.roll-tilt.r0,4,22);f+=dz(tilt.pitch-tilt.p0,5,20);P.a-=tr*1.6*dt;if(tr!==0)hand=true;}
@@ -1122,7 +1152,7 @@ if(EIGEN){
 }
 
 /* Für Prüfungen von außen */
-window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,sim:sim,tapWalk:tapWalk,STAND:STAND,SCHUTZ:SCHUTZ,sicht:sicht,stick:stick,look:look,standBau:standBau,standTipp:standTipp,standGeh:standGeh,roomAt:roomAt,zeit:function(){return uhr;}};
+window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,tourEnde:tourEnde,tourSicht:tourSicht,sim:sim,tapWalk:tapWalk,STAND:STAND,SCHUTZ:SCHUTZ,sicht:sicht,stick:stick,look:look,standBau:standBau,standTipp:standTipp,standGeh:standGeh,roomAt:roomAt,zeit:function(){return uhr;}};
 </script>
 </body>
 </html>
