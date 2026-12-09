@@ -71,7 +71,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <div id="room" class="pill"><b id="rname">Flur (Eingang)</b><span id="rinfo">4,03 m²</span></div>
 <canvas id="map" class="pill" title="Antippen: dorthin springen"></canvas>
 <div id="stick"><div id="knob"></div></div>
-<div id="hint" class="pill">Ring oder Boden antippen: dorthin laufen.<br>Wischen: umsehen. Knüppel links: von Hand.</div>
+<div id="hint" class="pill">Ring oder Boden antippen: dorthin laufen.<br>Wischen: umsehen. Knüppel: vor/zurück laufen,<br>links/rechts drehen.</div>
 <div id="btns">
   <button id="bFoto" type="button">Foto zum Raum</button>
   <button id="bZero" type="button">Eichen</button>
@@ -91,7 +91,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '3.0';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '3.1';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -1048,14 +1048,15 @@ function wandAbstand(dt){var K=0.95,vx=0,vy=0;
   var m=Math.hypot(vx,vy);if(m<0.06)return;var sp=Math.min(0.8,0.9*m)*dt;P.x+=vx/m*sp;P.y+=vy/m*sp;collide();}
 var uhr=0;   // Laufzeit der Begehung in Sekunden, treibt Wartezeiten und Rundgang
 function sim(dt){uhr+=dt;if(mode!=='walk')return;
-  var f=-stick.y,s=stick.x,hand=false;
+  var f=-stick.y,s=0,hand=false,dr=dz(stick.x,0.18,1);   // Knüppel: vor/zurück läuft, links/rechts dreht nur (kein Seitwärtsgehen)
+  if(dr!==0){P.a-=dr*1.8*dt;hand=true;}
   if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
   if(keys.ArrowLeft){P.a+=1.9*dt;hand=true;}if(keys.ArrowRight){P.a-=1.9*dt;hand=true;}
   if(tilt.on&&tilt.seen&&!tilt.zero){var tr=dz(tilt.roll-tilt.r0,4,22);f+=dz(tilt.pitch-tilt.p0,5,20);P.a-=tr*1.6*dt;if(tr!==0)hand=true;}
   if(hand)AUTO.halt=uhr+2.5;
   var l=Math.hypot(f,s);if(l>1){f/=l;s/=l;}
   var selbst=!!AUTO.pfad||AUTO.dreh!==null||(TOUR.an&&!TOUR.pause);
-  if(selbst&&l>0.25){autoHalt();selbst=false;}            // Handeingabe geht vor
+  if(selbst&&(l>0.25||Math.abs(dr)>0.25)){autoHalt();selbst=false;}            // Handeingabe geht vor
   if(selbst){ if(AUTO.pfad)autoTick(dt); else if(AUTO.dreh!==null)drehTick(dt); if(TOUR.an&&!TOUR.pause)tourTick(dt); }
   else {
     schutzTick(dt,f,l,hand);
