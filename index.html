@@ -48,6 +48,18 @@ button.on{background:var(--accent);border-color:var(--accent)}
 #pscroll figure{flex:0 0 100%;min-width:0;margin:0;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 8px 8px}
 #pscroll img{max-width:100%;max-height:calc(100% - 44px);object-fit:contain;border-radius:6px}
 #pscroll figcaption{font-size:13px;opacity:.85;padding-top:8px;text-align:center}
+#opt{position:fixed;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));
+  z-index:6;display:none;padding:10px 12px 12px;max-height:58%;overflow-y:auto;touch-action:pan-y;background:rgba(24,30,34,.93)}
+#opt.open{display:block}
+body.optAuf #btns,body.optAuf #stick,body.optAuf #ver{visibility:hidden}
+#ohead{display:flex;justify-content:space-between;align-items:center;font-size:16px}
+#ohead button{min-height:38px;padding:8px 14px}
+.olab{font-size:12.5px;opacity:.8;margin:10px 0 5px}
+.orow{display:flex;flex-wrap:wrap;gap:7px}
+.orow button{min-height:40px;padding:9px 12px;backdrop-filter:none;-webkit-backdrop-filter:none}
+#oFarbe button{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;border:2px solid rgba(244,241,234,.35)}
+#oFarbe button.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent)}
+@media (min-width:800px){#opt{left:auto;width:420px}}
 #ver{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));background:none;border:0;min-height:0;
   padding:8px 10px;font-size:12px;font-weight:500;color:#fff;text-shadow:0 1px 3px #000;text-decoration:underline dotted;text-underline-offset:3px;
   backdrop-filter:none;-webkit-backdrop-filter:none;opacity:.85}
@@ -80,6 +92,18 @@ button.on{background:var(--accent);border-color:var(--accent)}
   <button id="bEnde" type="button" style="display:none">Beenden</button>
   <button id="bTour" type="button">Rundgang</button>
   <button id="bView" type="button">Von oben</button>
+  <button id="bOpt" type="button">Einstellungen</button>
+</div>
+<div id="opt" class="pill" role="dialog" aria-label="Einstellungen">
+  <div id="ohead"><b>Einstellungen</b><button id="oclose" type="button">Fertig</button></div>
+  <div class="olab">Boden</div>
+  <div class="orow" id="oBoden"><button type="button" data-v="bestand">wie jetzt</button><button type="button" data-v="fliese">Fliesen im ganzen Haus</button></div>
+  <div class="olab">Fliesengröße in cm</div>
+  <div class="orow" id="oGr"><button type="button" data-v="30">30 × 30</button><button type="button" data-v="60">60 × 60</button><button type="button" data-v="90">90 × 90</button><button type="button" data-v="120">120 × 120</button></div>
+  <div class="olab">Farbton: <span id="oFname"></span></div>
+  <div class="orow" id="oFarbe"></div>
+  <div class="olab">Bäder</div>
+  <div class="orow"><button type="button" id="oBadM">Badmöbel raus</button><button type="button" id="oBadW">Wand dazwischen weg</button></div>
 </div>
 <div id="photo" role="dialog" aria-label="Fotos zum Raum">
   <div id="phead"><span id="ptitle"></span><button id="pclose" type="button">Schließen</button></div>
@@ -92,7 +116,7 @@ button.on{background:var(--accent);border-color:var(--accent)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '3.2';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '3.3';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -338,7 +362,9 @@ wall(7.515,0.415,7.615,4.415,[D(0.95,1.71)]);
 wall(7.615,2.215,8.515,2.315);
 wall(8.515,0.415,8.615,3.165);
 wall(7.615,3.065,12.58,3.165,[D(7.69,8.45),D(9.3,10.06),D(10.9,11.66)]);
-wall(10.115,0.415,10.215,3.065);
+var BADW={n:G.house.children.length,c:COL.length,m:MAPW.length};
+wall(10.115,0.415,10.215,3.065);                          // Trennwand zwischen den Bädern, in den Einstellungen abschaltbar
+BADW.o=G.house.children.slice(BADW.n);BADW.col=COL.slice(BADW.c);BADW.map=MAPW.slice(BADW.m);
 wall(12.465,0.415,12.58,3.065);
 wall(12.58,3.065,14.155,3.165);
 wall(14.055,3.165,14.155,4.415,[D(3.33,4.215)]);
@@ -365,12 +391,12 @@ COL.push([0.415,5.6,3.64,5.655]);
 
 /* ============ Böden und Decken ============ */
 var FM={terra:MAT.terra,carpet:MAT.carpet,bath:MAT.bath,concrete:MAT.concrete}, FZ={terra:0,carpet:0.004,bath:0.007,concrete:0};
-var LOCH=[0.415,5.655,3.64,7.155];
-[[0,0,17.33,5.655],[0,5.655,0.415,7.155],[3.64,5.655,17.33,7.155],[0,7.155,17.33,8.57],[0,8.57,6.74,13.31]].forEach(function(q){plane(q[0],q[1],q[2],q[3],-0.006,MAT.terra);});
+var LOCH=[0.415,5.655,3.64,7.155], FLOORS=[];   // FLOORS = Böden im Haus, für die Fliesenwahl
+[[0,0,17.33,5.655],[0,5.655,0.415,7.155],[3.64,5.655,17.33,7.155],[0,7.155,17.33,8.57],[0,8.57,6.74,13.31]].forEach(function(q){FLOORS.push(plane(q[0],q[1],q[2],q[3],-0.006,MAT.terra));});
 ROOMS.forEach(function(R){ R.r.forEach(function(q){
   if(R.floor){ var e=[q[0]-0.21,q[1]-0.21,q[2]+0.21,q[3]+0.21];
     if(e[0]<LOCH[2]&&e[2]>LOCH[0]&&e[1]<LOCH[3]&&e[3]>LOCH[1]){ if(q[3]<=LOCH[1])e[3]=LOCH[1]; else if(q[1]>=LOCH[3])e[1]=LOCH[3]; else if(q[0]>=LOCH[2])e[0]=LOCH[2]; else if(q[2]<=LOCH[0])e[2]=LOCH[0]; }
-    plane(e[0],e[1],e[2],e[3],R.id==='garage'?-0.02:FZ[R.floor],FM[R.floor]); }
+    var fm=plane(e[0],e[1],e[2],e[3],R.id==='garage'?-0.02:FZ[R.floor],FM[R.floor]); if(R.id!=='garage')FLOORS.push(fm); }
   if(R.floor&&R.id!=='garage'){ var holz=(R.id==='kochen'||R.id==='diele');
     plane(q[0]-0.06,q[1]-0.06,q[2]+0.06,q[3]+0.06,holz?H-0.03:H,holz?MAT.holzdecke:MAT.decke,G.top,true); }
 });});
@@ -593,11 +619,13 @@ box(6.1,2.2,6.5,2.6,H-0.1,H-0.04,MAT.lampe);
 mA(); [0.4,0.9,1.4,1.9].forEach(function(z){box(8.2,0.45,8.515,2.2,z,z+0.03,MAT.holz);}); box(7.65,2.75,8.5,3.05,0,1.9,MAT.holz);
 mE();
 /* Bäder */
+var BADM={n:G.house.children.length};
 box(8.615,2.2,9.25,3.065,0,0.08,MAT.weiss); box(9.25,2.2,9.27,3.065,0.08,2.0,MAT.glas); wc(8.87,1.7,-Math.PI/2); becken(8.615,0.55,9.15,1.25);
 box(8.62,0.6,8.64,1.2,1.2,1.9,MAT.glas);
-becken(10.215,1.45,10.7,2.05); becken(10.215,2.2,10.7,2.8); wc(10.75,0.68,0);
+BADM.w=G.house.children.length; becken(10.215,1.45,10.7,2.05); becken(10.215,2.2,10.7,2.8); BADM.wand=G.house.children.slice(BADM.w); wc(10.75,0.68,0);   // die zwei Becken hängen an der Trennwand
 box(11.72,0.45,12.465,2.15,0,0.58,MAT.weiss); box(11.78,0.51,12.405,2.09,0.5,0.585,MAT.blau);
 box(11.6,2.25,12.465,3.065,0,0.08,MAT.weiss); box(11.58,2.25,11.6,3.065,0.08,2.0,MAT.glas);
+BADM.o=G.house.children.slice(BADM.n);
 /* Schlafen */
 mA(); bett(14.9,0.75,16.915,2.55,'E',MAT.decke2); box(16.45,0.45,16.9,0.72,0,0.5,MAT.holz); box(16.45,2.58,16.9,2.85,0,0.5,MAT.holz);
 box(12.58,0.5,13.2,3.0,0,2.2,MAT.eiche); lampe(14.7,1.8,2.1);
@@ -769,6 +797,53 @@ function setLeer(v){leer=v;MOEB.forEach(function(m){m.visible=!v;});
   bLeer.textContent=v?'Möbel an':'Möbel aus';bLeer.classList.toggle('on',v);
   NAV.alt=true;standBau();if(AUTO.pfad){var z=AUTO.ziel,cb=AUTO.fertig;if(!autoGeh(z[0],z[1],AUTO.v,cb))autoAus();}}
 bLeer.addEventListener('click',function(){setLeer(!leer);});
+
+/* ============ Einstellungen: Fliesen im ganzen Haus, Bäder umbauen ============ */
+var FARBEN=[['Weiß','#ecebe7'],['Hellgrau','#cfcecb'],['Grau','#a9a8a5'],['Anthrazit','#5b5d60'],['Creme','#e4dac6'],['Sand','#cdb99a'],['Greige','#b9b0a4'],['Terrakotta','#b96c45']];
+var OPT={boden:'bestand',gr:90,farbe:1,badm:false,badw:false},OPTKEY='haus3d_opt';
+try{var o0=JSON.parse(localStorage.getItem(OPTKEY)||'null');if(o0){if(o0.boden==='fliese')OPT.boden='fliese';if([30,60,90,120].indexOf(o0.gr)>=0)OPT.gr=o0.gr;
+  if(o0.farbe>=0&&o0.farbe<FARBEN.length)OPT.farbe=o0.farbe|0;OPT.badm=!!o0.badm;OPT.badw=!!o0.badw;}}catch(_){}
+FLOORS.forEach(function(m){m.userData.mat0=m.material;m.userData.s0=SC[m.material.uuid]||1;m.userData.uv0=new Float32Array(m.geometry.attributes.uv.array);});
+var FCV=document.createElement('canvas');FCV.width=FCV.height=1024;
+T.fliese=new THREE.CanvasTexture(FCV);T.fliese.wrapS=T.fliese.wrapT=THREE.RepeatWrapping;T.fliese.encoding=THREE.sRGBEncoding;T.fliese.anisotropy=8;
+MAT.fliese=M(0xffffff,T.fliese);
+function fliesenBild(gr){   // 4 × 4 Fliesen je Bild, hell; die Farbe kommt aus dem Material. Fuge 4 mm, also je nach Fliesengröße verschieden breit im Bild
+  var g=FCV.getContext('2d'),w=1024,s=w/4,f=Math.max(0.9,s*0.004/gr),i,j,k;g.fillStyle='#7d7d7d';g.fillRect(0,0,w,w);
+  for(i=0;i<4;i++)for(j=0;j<4;j++){var l=Math.round(244+rnd(-5,5));g.fillStyle='rgb('+l+','+l+','+l+')';g.fillRect(i*s+f/2,j*s+f/2,s-f,s-f);
+    g.save();g.beginPath();g.rect(i*s+f/2,j*s+f/2,s-f,s-f);g.clip();
+    for(k=0;k<9;k++){g.fillStyle=k%2?'rgba(255,255,255,.03)':'rgba(0,0,0,.008)';g.beginPath();g.ellipse(i*s+rnd(0,s),j*s+rnd(0,s),rnd(30,110),rnd(12,45),rnd(0,3.14),0,6.3);g.fill();}
+    g.restore();}
+  T.fliese.repeat.set(1/(4*gr),1/(4*gr));T.fliese.needsUpdate=true;}
+var fliesenGr=0;
+function bodenSetzen(){var fl=OPT.boden==='fliese';
+  if(fl){if(fliesenGr!==OPT.gr){fliesenBild(OPT.gr/100);fliesenGr=OPT.gr;}MAT.fliese.color.set(FARBEN[OPT.farbe][1]).convertSRGBToLinear();}   // sonst erscheint der Ton deutlich heller als das Farbfeld
+  FLOORS.forEach(function(m){var uv=m.geometry.attributes.uv,u0=m.userData.uv0,k=fl?m.userData.s0:1;   // mit Fliesen zählt die Abbildung in Metern
+    if(m.userData.fl!==fl){for(var i=0;i<u0.length;i++)uv.array[i]=u0[i]*k;uv.needsUpdate=true;m.material=fl?MAT.fliese:m.userData.mat0;m.userData.fl=fl;}});}
+function badSetzen(){
+  BADM.o.forEach(function(o){o.visible=!OPT.badm&&!(OPT.badw&&BADM.wand.indexOf(o)>=0);});
+  BADW.o.forEach(function(o){o.visible=!OPT.badw;});
+  [[BADW.col,COL],[BADW.map,MAPW]].forEach(function(q){q[0].forEach(function(c){var i=q[1].indexOf(c);if(OPT.badw&&i>=0)q[1].splice(i,1);else if(!OPT.badw&&i<0)q[1].push(c);});});
+  ROOMS.forEach(function(R){if(R.id==='bad1')R.r[0][2]=OPT.badw?10.215:10.115;});                      // ohne Wand gehört ihr Streifen zum Bad
+  NAV.alt=true;TOUR.cache={};standBau();if(AUTO.pfad){var z=AUTO.ziel,cb=AUTO.fertig;if(!autoGeh(z[0],z[1],AUTO.v,cb))autoAus();}}
+var optEl=document.getElementById('opt'),bOpt=document.getElementById('bOpt'),oFarbe=document.getElementById('oFarbe');
+FARBEN.forEach(function(f,i){var b=document.createElement('button');b.type='button';b.style.background=f[1];b.title=f[0];b.setAttribute('aria-label',f[0]);b.dataset.v=i;oFarbe.appendChild(b);});
+function optZeig(){var fl=OPT.boden==='fliese',i,L;
+  L=document.querySelectorAll('#oBoden button');for(i=0;i<L.length;i++)L[i].classList.toggle('on',L[i].dataset.v===OPT.boden);
+  L=document.querySelectorAll('#oGr button');for(i=0;i<L.length;i++)L[i].classList.toggle('on',fl&&+L[i].dataset.v===OPT.gr);
+  L=oFarbe.children;for(i=0;i<L.length;i++)L[i].classList.toggle('on',fl&&i===OPT.farbe);
+  document.getElementById('oFname').textContent=fl?FARBEN[OPT.farbe][0]:'–';
+  document.getElementById('oBadM').classList.toggle('on',OPT.badm);document.getElementById('oBadM').textContent=OPT.badm?'Badmöbel rein':'Badmöbel raus';
+  document.getElementById('oBadW').classList.toggle('on',OPT.badw);document.getElementById('oBadW').textContent=OPT.badw?'Wand dazwischen wieder hin':'Wand dazwischen weg';
+  bOpt.classList.toggle('on',fl||OPT.badm||OPT.badw);}
+function optSetzen(neu,nurBad){for(var k in neu)OPT[k]=neu[k];try{localStorage.setItem(OPTKEY,JSON.stringify(OPT));}catch(_){}
+  if(nurBad)badSetzen();else bodenSetzen();optZeig();}
+function optAuf(v){optEl.classList.toggle('open',v);document.body.classList.toggle('optAuf',v);if(v)dropHint();}
+bOpt.addEventListener('click',function(){optAuf(true);});document.getElementById('oclose').addEventListener('click',function(){optAuf(false);});
+document.getElementById('oBoden').addEventListener('click',function(e){var v=e.target.dataset.v;if(v)optSetzen({boden:v});});
+document.getElementById('oGr').addEventListener('click',function(e){var v=e.target.dataset.v;if(v)optSetzen({boden:'fliese',gr:+v});});
+oFarbe.addEventListener('click',function(e){var v=e.target.dataset.v;if(v!==undefined)optSetzen({boden:'fliese',farbe:+v});});
+document.getElementById('oBadM').addEventListener('click',function(){optSetzen({badm:!OPT.badm},true);});
+document.getElementById('oBadW').addEventListener('click',function(){optSetzen({badw:!OPT.badw},true);});
 
 /* Fotos */
 var photo=document.getElementById('photo'),pscroll=document.getElementById('pscroll'),ptitle=document.getElementById('ptitle');
@@ -1113,6 +1188,7 @@ function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;sim(dt);stand
     rinfo.textContent=R.area?fmt(R.area)+' laut Bauplan':(R.id==='garten'?'Grundstück 1.711 m²':(R.id==='treppe'?'15 Steigungen nach oben, 13 in den Keller':'außen'));
     bFoto.style.display=R.fotos?'block':'none';bFoto.textContent=R.fotos&&R.fotos.length>1?'Fotos zum Raum ('+R.fotos.length+')':'Foto zum Raum';}
   drawMap();renderer.render(scene,camera);requestAnimationFrame(frame);}
+bodenSetzen();if(OPT.badm||OPT.badw)badSetzen();optZeig();   // gespeicherte Einstellungen anwenden
 standBau();
 requestAnimationFrame(frame);
 
@@ -1152,7 +1228,7 @@ if(EIGEN){
 }
 
 /* Für Prüfungen von außen */
-window.__haus={gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,tourEnde:tourEnde,tourSicht:tourSicht,sim:sim,tapWalk:tapWalk,STAND:STAND,SCHUTZ:SCHUTZ,sicht:sicht,stick:stick,look:look,standBau:standBau,standTipp:standTipp,standGeh:standGeh,roomAt:roomAt,zeit:function(){return uhr;}};
+window.__haus={OPT:OPT,optSetzen:optSetzen,optAuf:optAuf,FLOORS:FLOORS,BADW:BADW,BADM:BADM,FARBEN:FARBEN,gh:gh,setLeer:setLeer,MOEB:MOEB,MOEBCOL:MOEBCOL,P:P,ROOMS:ROOMS,COL:COL,setMode:setMode,jump:jump,orbit:orbit,tilt:tilt,HILFE:HILFE,DOORS:DOORS,NAV:NAV,AUTO:AUTO,TOUR:TOUR,navWeg:navWeg,navSicher:navSicher,autoGeh:autoGeh,tourStart:tourStart,tourPunkt:tourPunkt,tourEnde:tourEnde,tourSicht:tourSicht,sim:sim,tapWalk:tapWalk,STAND:STAND,SCHUTZ:SCHUTZ,sicht:sicht,stick:stick,look:look,standBau:standBau,standTipp:standTipp,standGeh:standGeh,roomAt:roomAt,zeit:function(){return uhr;}};
 </script>
 </body>
 </html>
