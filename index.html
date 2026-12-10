@@ -120,7 +120,7 @@ body.optAuf #btns,body.optAuf #stick,body.optAuf #ver{visibility:hidden}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '3.4';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '3.5';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -709,7 +709,11 @@ var RADIUS=0.22, EYE=1.62, mode='walk';
 function speichereAlles(){try{sessionStorage.setItem('haus.pos',JSON.stringify([P.x,P.y,P.a,P.pitch]));}catch(_){}}
 try{var alt=JSON.parse(sessionStorage.getItem('haus.pos')||'null');sessionStorage.removeItem('haus.pos');if(alt&&alt.length===4){P.x=alt[0];P.y=alt[1];P.a=alt[2];P.pitch=alt[3];}}catch(_){}
 var keys={}, stick={x:0,y:0,id:null}, look={id:null,x:0,y:0};
-var orbit={th:-0.5,ph:0.98,dist:27,tx:5.2,ty:4.7,id:null,x:0,y:0,moved:0,t:0,pinch:0};
+var orbit={th:-0.5,ph:0.98,dist:27,tx:5.2,ty:4.7,id:null,x:0,y:0,moved:0,t:0,pinch:0,mx:0,my:0};
+function topKamera(){var cp=Math.cos(orbit.ph),sp=Math.sin(orbit.ph);
+  camera.position.set(orbit.tx+orbit.dist*cp*Math.sin(orbit.th),orbit.dist*sp,-orbit.ty+orbit.dist*cp*Math.cos(orbit.th));camera.lookAt(orbit.tx,0.5,-orbit.ty);}
+function bodenPunkt(cx,cy){var r=canvas.getBoundingClientRect(),h=new THREE.Vector3();topKamera();camera.updateMatrixWorld();   // Kamera auf den Stand dieses Augenblicks, nicht des letzten Bildes   // Punkt auf dem Boden (Plan x, y) unter einer Bildschirmstelle
+  ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height*2-1)},camera);return ray.ray.intersectPlane(floorPlane,h)?[h.x,-h.z]:null;}
 var pointers={};
 
 function roomAt(x,y){for(var i=0;i<ROOMS.length;i++){var R=ROOMS[i];for(var j=0;j<R.r.length;j++){var q=R.r[j];if(x>=q[0]&&x<=q[2]&&y>=q[1]&&y<=q[3])return R;}}return GARTEN;}
@@ -732,19 +736,27 @@ stickEl.addEventListener('pointerup',stickEnd);stickEl.addEventListener('pointer
 canvas.addEventListener('pointerdown',function(e){e.preventDefault();canvas.setPointerCapture(e.pointerId);pointers[e.pointerId]={x:e.clientX,y:e.clientY};dropHint();
   if(mode==='walk'){if(look.id===null){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;look.mv=0;look.t0=performance.now();}}
   else{var n=Object.keys(pointers).length;if(n===1){orbit.id=e.pointerId;orbit.x=e.clientX;orbit.y=e.clientY;orbit.moved=0;orbit.t=performance.now();}
-    else if(n===2){var k=Object.keys(pointers);orbit.pinch=Math.hypot(pointers[k[0]].x-pointers[k[1]].x,pointers[k[0]].y-pointers[k[1]].y);orbit.moved=99;}}});
+    else if(n===2){var k=Object.keys(pointers);orbit.pinch=Math.hypot(pointers[k[0]].x-pointers[k[1]].x,pointers[k[0]].y-pointers[k[1]].y);orbit.moved=99;
+      orbit.mx=(pointers[k[0]].x+pointers[k[1]].x)/2;orbit.my=(pointers[k[0]].y+pointers[k[1]].y)/2;}}});
 canvas.addEventListener('pointermove',function(e){if(!pointers[e.pointerId])return;pointers[e.pointerId].x=e.clientX;pointers[e.pointerId].y=e.clientY;
   if(mode==='walk'){if(e.pointerId===look.id){var dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;look.mv+=Math.abs(dx)+Math.abs(dy);if(look.mv>12)AUTO.halt=uhr+2.5;P.a+=dx*0.0055;P.pitch=Math.max(-1.2,Math.min(1.2,P.pitch+dy*0.0045));}}
   else{var k=Object.keys(pointers);
-    if(k.length>=2){var d=Math.hypot(pointers[k[0]].x-pointers[k[1]].x,pointers[k[0]].y-pointers[k[1]].y);if(orbit.pinch>0)orbit.dist=Math.max(8,Math.min(95,orbit.dist*orbit.pinch/d));orbit.pinch=d;}
+    if(k.length>=2){var d=Math.hypot(pointers[k[0]].x-pointers[k[1]].x,pointers[k[0]].y-pointers[k[1]].y),mx=(pointers[k[0]].x+pointers[k[1]].x)/2,my=(pointers[k[0]].y+pointers[k[1]].y)/2;
+      // Zwei Finger: der Plan hängt an den Fingern. Schieben verschiebt ihn ohne Drehung und ohne Kippen, Spreizen zoomt um die Fingermitte.
+      var a=bodenPunkt(orbit.mx,orbit.my);                                   // Bodenpunkt unter der alten Fingermitte, vor dem Zoomen
+      if(orbit.pinch>0)orbit.dist=Math.max(5,Math.min(95,orbit.dist*orbit.pinch/d));
+      var b=bodenPunkt(mx,my);                                               // Bodenpunkt unter der neuen Fingermitte, mit neuem Abstand
+      if(a&&b){var sx=a[0]-b[0],sy=a[1]-b[1],sl=Math.hypot(sx,sy),gr=orbit.dist*0.5;
+        if(sl>gr){sx*=gr/sl;sy*=gr/sl;}orbit.tx=Math.max(-25,Math.min(50,orbit.tx+sx));orbit.ty=Math.max(-22,Math.min(42,orbit.ty+sy));}
+      orbit.pinch=d;orbit.mx=mx;orbit.my=my;}
     else if(e.pointerId===orbit.id){var ox=e.clientX-orbit.x,oy=e.clientY-orbit.y;orbit.x=e.clientX;orbit.y=e.clientY;orbit.moved+=Math.abs(ox)+Math.abs(oy);
-      orbit.th-=ox*0.006;orbit.ph=Math.max(0.12,Math.min(1.45,orbit.ph-oy*0.005));}}});
+      orbit.th-=ox*0.006;orbit.ph=Math.max(0.12,Math.min(1.555,orbit.ph-oy*0.005));}}});
 function pUp(e){var was=pointers[e.pointerId];delete pointers[e.pointerId];
   if(e.pointerId===look.id){look.id=null;if(mode==='walk'&&e.type==='pointerup'&&look.mv<12&&performance.now()-look.t0<400)tapWalk(e.clientX,e.clientY);}
   if(mode==='top'&&e.pointerId===orbit.id){orbit.id=null;if(was&&orbit.moved<8&&performance.now()-orbit.t<450)tapTop(e.clientX,e.clientY);}
   orbit.pinch=0;}
 canvas.addEventListener('pointerup',pUp);canvas.addEventListener('pointercancel',pUp);
-canvas.addEventListener('wheel',function(e){if(mode==='top'){orbit.dist=Math.max(8,Math.min(95,orbit.dist*(1+e.deltaY*0.001)));e.preventDefault();}},{passive:false});
+canvas.addEventListener('wheel',function(e){if(mode==='top'){orbit.dist=Math.max(5,Math.min(95,orbit.dist*(1+e.deltaY*0.001)));e.preventDefault();}},{passive:false});
 window.addEventListener('keydown',function(e){keys[e.code]=true;dropHint();if(e.code==='Escape')closePhoto();});
 window.addEventListener('keyup',function(e){keys[e.code]=false;});
 
@@ -794,7 +806,7 @@ bZero.addEventListener('click',function(){tilt.keepP=false;tilt.keepR=true;tilt.
 var bView=document.getElementById('bView'),bFoto=document.getElementById('bFoto');
 function setMode(m){if(m!=='walk')autoHalt();mode=m;G.top.visible=(m==='walk');bView.textContent=(m==='walk')?'Von oben':'Begehen';bView.classList.toggle('on',m==='top');
   stickEl.style.visibility=(m==='walk'&&!tilt.on)?'visible':'hidden';scene.fog.far=(m==='walk')?120:400;
-  if(m==='top'){hint.innerHTML='Wischen dreht, zwei Finger zoomen.<br>Raum antippen: dort weiterlaufen.';hint.style.opacity=1;hintGone=false;setTimeout(dropHint,4000);}}
+  if(m==='top'){hint.innerHTML='Ein Finger dreht und kippt.<br>Zwei Finger: Plan verschieben und zoomen.<br>Raum antippen: dort weiterlaufen.';hint.style.opacity=1;hintGone=false;setTimeout(dropHint,4000);}}
 bView.addEventListener('click',function(){setMode(mode==='walk'?'top':'walk');});
 /* Leer räumen: Möbel, Teppiche, Lampen, Bilder und Autos ausblenden; ihre Kollision fällt mit weg */
 var bLeer=document.getElementById('bLeer'),leer=false;
@@ -1245,9 +1257,7 @@ function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;sim(dt);stand
     if(marke.visible){var mk=1+0.14*Math.sin(now/170);marke.scale.set(mk,mk,1);}
     camera.position.set(P.x,EYE+gh(P.x,P.y),-P.y);camera.rotation.set(P.pitch,P.a-Math.PI/2,0);
   } else {
-    var cp=Math.cos(orbit.ph),sp=Math.sin(orbit.ph);
-    camera.position.set(orbit.tx+orbit.dist*cp*Math.sin(orbit.th),orbit.dist*sp,-orbit.ty+orbit.dist*cp*Math.cos(orbit.th));
-    camera.lookAt(orbit.tx,0.5,-orbit.ty);
+    topKamera();
   }
   var R=roomAt(P.x,P.y);
   feuerTick(now/1000,R!==GARTEN&&R.id!=='terrasse'&&R.id!=='vordach'&&R.id!=='garage',mode==='top');
