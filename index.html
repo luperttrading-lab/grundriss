@@ -125,7 +125,7 @@ body.optAuf #btns,body.optAuf #stick,body.optAuf #ver{visibility:hidden}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '3.8';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '3.9';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -1162,7 +1162,7 @@ function schutzTick(dt,f,l,hand){var S=SCHUTZ;if(!S.an)return;
 /* ============ Geführter Rundgang ============
    Feste Reihenfolge der Räume. Der Halt in jedem Raum ist die Stelle mit dem meisten Platz ringsum, dort ein Rundumblick. */
 var DREH=0.42,SCHWENK=0.32;   // Rundgang: höchstes Drehtempo beim Laufen 0,5 rad/s (29°/s), Schwenk am Halt 0,3 rad/s (17°/s)
-var TOUR={an:false,pause:false,i:0,phase:'',vor:0,rest:0,w1:0,w2:0,gute:0.85,
+var TOUR={an:false,pause:false,i:0,phase:'',vor:0,rest:0,w1:0,w2:0,gute:0.9,kb:0.8,
   // Start unten im Garten mit Blick aufs Haus, dann über die Terrasse hinein. Reihenfolge = kürzester Weg durch alle Räume.
   liste:[{name:'Garten',p:[32.5,20.5],blick:[8.5,6.5]},{id:'terrasse',gute:0},{id:'wohnen'},{id:'essen'},{id:'diele',p:[3.3,5.03],ring:[2.45,5.03]},{id:'arbeiten'},{id:'kochen'},
          {id:'bad1'},{id:'bad2'},{id:'schlafen'},{id:'kind2'},{id:'kind1'}]};
@@ -1175,26 +1175,26 @@ function tourSicht(R,lab,fix,E,gu){var c=NAV.c,X0=1e9,Y0=1e9,X1=-1e9,Y1=-1e9;
   R.r.forEach(function(q){X0=Math.min(X0,q[0]);Y0=Math.min(Y0,q[1]);X1=Math.max(X1,q[2]);Y1=Math.max(Y1,q[3]);});
   var i0=Math.floor((X0-NAV.x0)/c),j0=Math.floor((Y0-NAV.y0)/c),w=Math.floor((X1-NAV.x0)/c)-i0+1,h=Math.floor((Y1-NAV.y0)/c)-j0+1,M=new Uint8Array(w*h),i,j,k;
   function zu(L,x,y){for(var n=0;n<L.length;n++){var r=L[n];if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return true;}return false;}
-  for(j=0;j<h;j++)for(i=0;i<w;i++){var x=NAV.x0+(i0+i+0.5)*c,y=NAV.y0+(j0+j+0.5)*c;if(zu(R.r,x,y)&&!zu(COL,x,y)&&!zu(NAV.hoch||[],x,y))M[j*w+i]=1;}
-  var T=DOORS.filter(function(d){return d.x>=X0-0.4&&d.x<=X1+0.4&&d.y>=Y0-0.4&&d.y<=Y1+0.4&&(zu(R.r,d.x+0.45,d.y)||zu(R.r,d.x-0.45,d.y)||zu(R.r,d.x,d.y+0.45)||zu(R.r,d.x,d.y-0.45));});
-  var N=120,NW=34,dw=2*Math.PI/N,CA=[],SA=[];for(k=0;k<N;k++){CA.push(Math.cos(k*dw));SA.push(Math.sin(k*dw));}
-  function wert(x,y){var A=[],s=0,n,d,best=0,bs=-1;
-    for(n=0;n<N;n++){for(d=0;d<15;d+=0.1){var ii=Math.floor((x+CA[n]*(d+0.1)-NAV.x0)/c)-i0,jj=Math.floor((y+SA[n]*(d+0.1)-NAV.y0)/c)-j0;if(ii<0||jj<0||ii>=w||jj>=h||!M[jj*w+ii])break;}A.push(d*d);}
-    for(n=0;n<NW;n++)s+=A[n];for(n=0;n<N;n++){if(s>bs){bs=s;best=n;}s+=A[(n+NW)%N]-A[n];}
-    return [bs,best];}
-  if(fix){var f=wert(fix[0],fix[1]);return [fix[0],fix[1],(f[1]-0.5)*dw,(f[1]-0.5+NW)*dw];}
+  var FEST=COL.filter(function(q){return MOEBCOL.indexOf(q)<0;});               // Sicht sperren nur Wände und hohe Möbel, über Tisch und Bett sieht man hinweg
+  for(j=0;j<h;j++)for(i=0;i<w;i++){var x=NAV.x0+(i0+i+0.5)*c,y=NAV.y0+(j0+j+0.5)*c;if(zu(R.r,x,y)&&!zu(FEST,x,y)&&!zu(NAV.hoch||[],x,y))M[j*w+i]=1;}
+  var N=120,CAP=57,dw=2*Math.PI/N,CA=[],SA=[];for(k=0;k<N;k++){CA.push(Math.cos(k*dw));SA.push(Math.sin(k*dw));}
+  /* Sicht von einem Punkt (120 Strahlen): der kleinste Winkelbereich, in dem 93 % der gesehenen Raumfläche liegen: den überstreicht der Schwenk. Wert = Fläche in diesem Bereich. */
+  function wert(x,y){var A=[],S=0,n,d,sum=0,e=0,best=N,bs=0;
+    for(n=0;n<N;n++){for(d=0;d<15;d+=0.1){var ii=Math.floor((x+CA[n]*(d+0.1)-NAV.x0)/c)-i0,jj=Math.floor((y+SA[n]*(d+0.1)-NAV.y0)/c)-j0;if(ii<0||jj<0||ii>=w||jj>=h||!M[jj*w+ii])break;}A.push(d*d);S+=d*d;}
+    for(n=0;n<N;n++){while(sum<0.93*S&&e<n+N){sum+=A[e%N];e++;}if(sum>=0.93*S&&e-n<best){best=e-n;bs=n;}sum-=A[n];}
+    if(best>CAP){best=CAP;sum=0;for(n=0;n<CAP;n++)sum+=A[n];var top=-1;for(n=0;n<N;n++){if(sum>top){top=sum;bs=n;}sum+=A[(n+CAP)%N]-A[n];}}   // höchstens 170°: sonst dreht man sich im Kreis
+    for(S=0,n=0;n<best;n++)S+=A[(bs+n)%N];return [S,bs,best];}
+  function aus(x,y,v){return [x,y,(v[1]-0.5)*dw,(v[1]+v[2]-0.5)*dw];}
+  if(fix)return aus(fix[0],fix[1],wert(fix[0],fix[1]));
   var res=null,top=-1,K=[];
   R.r.forEach(function(q){for(var j=Math.ceil((q[1]-NAV.y0)/c-0.5);j<=Math.floor((q[3]-NAV.y0)/c-0.5);j+=2)for(var i=Math.ceil((q[0]-NAV.x0)/c-0.5);i<=Math.floor((q[2]-NAV.x0)/c-0.5);i+=2){
-    var k=j*NAV.nx+i;if(!NAV.ok[k]||NAV.lab[k]!==lab)continue;var x=NAV.x0+(i+0.5)*c,y=NAV.y0+(j+0.5)*c,v=wert(x,y),di=NAV.di[k],dT=4;
-    T.forEach(function(d){dT=Math.min(dT,Math.hypot(d.x-x,d.y-y));});
-    var sc=v[0]*(di>=3?1:(di===2?0.85:0.7));                                  // Abstand zur Wand halten
-    if(E){var dE=Math.hypot(x-E[0],y-E[1]),hE=dE<0.8?E[2]:Math.atan2(y-E[1],x-E[0]),th=Math.abs(winkel((v[1]-0.5+NW/2)*dw-hE));
-      K.push([sc,th/Math.PI+0.05*Math.min(dE,6),x,y,v[1]]);}
-    else sc*=(1-0.15*dT/4);                                                    // ohne Vorgänger: bei Gleichstand die Ecke an der Tür
-    if(sc>top){top=sc;res=[x,y,(v[1]-0.5)*dw,(v[1]-0.5+NW)*dw];}}});
-  if(E&&K.length){var bk=null;                                                 // Übersicht geht vor: nur Standpunkte mit mindestens 90 % der besten Sicht, davon der mit der kleinsten Drehung und dem kürzesten Weg
-    if(gu===undefined)gu=TOUR.gute;K.forEach(function(q){if(q[0]>=gu*top&&(!bk||q[1]<bk[1]))bk=q;});res=[bk[2],bk[3],(bk[4]-0.5)*dw,(bk[4]-0.5+NW)*dw];}
-  return res;}
+    var k=j*NAV.nx+i;if(!NAV.ok[k]||NAV.lab[k]!==lab)continue;var x=NAV.x0+(i+0.5)*c,y=NAV.y0+(j+0.5)*c,v=wert(x,y),di=NAV.di[k];
+    var sc=v[0]*(di>=2?1:(di===1?0.92:0.8)),ko=TOUR.kb*v[2]*dw/Math.PI;           // Abstand zur Wand halten; ein schmaler Schwenk ist besser als ein breiter
+    if(E){var dE=Math.hypot(x-E[0],y-E[1]),hE=dE<0.8?E[2]:Math.atan2(y-E[1],x-E[0]);ko+=Math.abs(winkel((v[1]-0.5+v[2]/2)*dw-hE))/Math.PI+0.05*Math.min(dE,6);}   // Blick in Laufrichtung, kurzer Weg
+    K.push([sc,ko,x,y,v]);if(sc>top)top=sc;}});
+  if(gu===undefined)gu=TOUR.gute;                                              // Übersicht geht vor: nur Standpunkte, die fast den ganzen Raum sehen; davon der mit der kleinsten Drehung und dem kürzesten Weg
+  K.forEach(function(q){if(q[0]>=gu*top&&(!res||q[1]<res[1]))res=q;});
+  return res?aus(res[2],res[3],res[4]):null;}
 /* Plan aller Halte der Reihe nach: Jeder Standpunkt wird so gewählt, dass sein Blick in der Richtung liegt, aus der man vom Halt davor kommt.
    Je Halt [x,y,a0,a1,aus]: Ort, Blickfächer, aus = Richtung, in der es zum nächsten Halt weitergeht (null am letzten). */
 function tourLinie(ax,ay,bx,by){var w=navWeg(ax,ay,bx,by);if(!w)return null;w.unshift([ax,ay]);return w;}
@@ -1224,7 +1224,7 @@ function tourZu(i){for(;i<TOUR.liste.length;i++){var S=TOUR.liste[i],z=tourPunkt
     if(z&&autoGeh(z[0],z[1],1.0,tourDa)){AUTO.sanft=true;AUTO.endBlick=z;return;}}                // Tempo regelt autoTick: Garten 2,4 m/s, Haus 1,0 m/s
   tourEnde();}
 function tourSchwenk(z){var hf=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),W=z[3]-z[2],c0,c1;   // hf = waagrechter Bildwinkel: das Bild bleibt im Fächer
-  if(W>hf+0.4){c0=z[2]+hf/2+0.1;c1=z[3]-hf/2-0.1;}else{c0=(z[2]+z[3])/2-0.1;c1=c0+0.2;}
+  if(W>hf+0.05){c0=z[2]+hf/2-0.08;c1=z[3]-hf/2+0.08;}else{c0=(z[2]+z[3])/2-0.1;c1=c0+0.2;}   // die Bildränder gehen knapp über den Bereich hinaus
   // Reihenfolge mit der kleinsten Gesamtdrehung: vom jetzigen Blick zum Anfang, vom Ende in die Richtung, in der es weitergeht
   // Bei Gleichstand gewinnt die Reihenfolge, bei der das Hindrehen ohne Richtungswechsel in den Schwenk übergeht.
   var aus=(z[4]===null||z[4]===undefined)?null:z[4];
