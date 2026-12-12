@@ -125,7 +125,7 @@ body.optAuf #btns,body.optAuf #stick,body.optAuf #ver{visibility:hidden}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-const APP_VERSION = '3.6';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
+const APP_VERSION = '3.7';          // bei jeder Änderung der eigenständigen Seite um eins hochzählen
 window.addEventListener('error',function(e){var b=document.getElementById('err');b.style.display='block';b.textContent='Fehler: '+e.message;});
 
 /* ============ Maße aus dem Bauplan (Meter). Plan-x nach rechts, Plan-y nach oben. ============ */
@@ -1032,12 +1032,18 @@ var marke=new THREE.Mesh(new THREE.RingGeometry(0.11,0.17,28),new THREE.MeshBasi
 marke.rotation.x=-Math.PI/2;marke.visible=false;marke.renderOrder=5;scene.add(marke);
 function autoGeh(x,y,v,fertig){var w=navWeg(P.x,P.y,x,y);if(!w)return false;
   var neu=(AUTO.pfad&&AUTO.ziel&&AUTO.ziel[0]===x&&AUTO.ziel[1]===y)?AUTO.neu:0;
-  AUTO.pfad=w;AUTO.i=0;AUTO.v=v||2.0;AUTO.ziel=[x,y];AUTO.fertig=fertig||null;AUTO.ort=[P.x,P.y];AUTO.tOrt=uhr;AUTO.neu=neu;
+  AUTO.sanft=false;AUTO.endBlick=null;AUTO.vist=0;AUTO.schief=0;AUTO.rest=9;AUTO.pfad=w;AUTO.i=0;AUTO.v=v||2.0;AUTO.ziel=[x,y];AUTO.fertig=fertig||null;AUTO.ort=[P.x,P.y];AUTO.tOrt=uhr;AUTO.neu=neu;
   var e=w[w.length-1];marke.position.set(e[0],gh(e[0],e[1])+0.04,-e[1]);marke.visible=true;return true;}
 function autoAus(){AUTO.pfad=null;AUTO.dreh=null;marke.visible=false;}
 function autoHalt(){autoAus();if(TOUR.an&&!TOUR.pause)tourPause();}        // Handeingabe, Sprung oder Ansichtswechsel
 function winkel(d){return Math.atan2(Math.sin(d),Math.cos(d));}
 function autoTick(dt){var A=AUTO,pts=A.pfad,v=A.v*dt;
+  if(A.sanft){                                  // Rundgang: im Haus gemächlich, anfahren und vor dem Halt abbremsen, in Kurven langsamer
+    var rest=Math.hypot(pts[A.i][0]-P.x,pts[A.i][1]-P.y);for(var ri=A.i+1;ri<pts.length;ri++)rest+=Math.hypot(pts[ri][0]-pts[ri-1][0],pts[ri][1]-pts[ri-1][1]);
+    var vx=P.x,vy=P.y,vr=2.0;for(var vj=A.i;vj<pts.length&&vr>0;vj++){var ex=pts[vj][0]-vx,ey=pts[vj][1]-vy,el=Math.hypot(ex,ey);if(el<=vr){vx=pts[vj][0];vy=pts[vj][1];vr-=el;}else{vx+=ex/el*vr;vy+=ey/el*vr;vr=0;}}
+    var vs=Math.min((roomAt(P.x,P.y)===GARTEN&&roomAt(vx,vy)===GARTEN)?2.4:1.0,Math.sqrt(2*0.6*rest)+0.12);   // schon 2 m vor der Terrasse aufs Haustempo
+    if(A.schief>0.35)vs*=Math.max(0.4,1-(A.schief-0.35));
+    A.vist+=Math.max(-1.5*dt,Math.min(0.9*dt,vs-A.vist));A.rest=rest;v=A.vist*dt;}
   while(v>1e-6&&A.i<pts.length){var q=pts[A.i],dx=q[0]-P.x,dy=q[1]-P.y,d=Math.hypot(dx,dy);
     if(d<=v){P.x=q[0];P.y=q[1];v-=d;A.i++;}else{P.x+=dx/d*v;P.y+=dy/d*v;v=0;}}
   collide();
@@ -1045,11 +1051,15 @@ function autoTick(dt){var A=AUTO,pts=A.pfad,v=A.v*dt;
   if(uhr>=A.halt){                              // Blick weich in Laufrichtung, auf einen Punkt 1,1 m voraus auf dem Weg
     var lx=P.x,ly=P.y,rest=1.1;
     for(var j=A.i;j<pts.length&&rest>0;j++){var sx=pts[j][0]-lx,sy=pts[j][1]-ly,sl=Math.hypot(sx,sy);if(sl<=rest){lx=pts[j][0];ly=pts[j][1];rest-=sl;}else{lx+=sx/sl*rest;ly+=sy/sl*rest;rest=0;}}
-    if(Math.hypot(lx-P.x,ly-P.y)>0.2){var da=winkel(Math.atan2(ly-P.y,lx-P.x)-P.a),st=da*Math.min(1,5*dt),mx=2.8*dt;P.a+=Math.max(-mx,Math.min(mx,st));}
+    if(A.sanft){var zw=Math.atan2(ly-P.y,lx-P.x);
+      if(A.endBlick&&A.rest<1.3)zw=tourSchwenk(A.endBlick)[0];                        // kurz vor dem Halt schon zum Anfang des Schwenks drehen
+      else if(Math.hypot(lx-P.x,ly-P.y)<=0.2)zw=P.a;
+      var ds=winkel(zw-P.a),ss=ds*Math.min(1,2.6*dt),ms=1.3*dt;P.a+=Math.max(-ms,Math.min(ms,ss));A.schief=Math.abs(ds);}
+    else if(Math.hypot(lx-P.x,ly-P.y)>0.2){var da=winkel(Math.atan2(ly-P.y,lx-P.x)-P.a),st=da*Math.min(1,5*dt),mx=2.8*dt;P.a+=Math.max(-mx,Math.min(mx,st));}
     P.pitch+=(-0.04-P.pitch)*Math.min(1,1.5*dt);}
   if(uhr-A.tOrt>0.7){                           // hängt die Figur fest: zweimal neu planen, dann aufgeben
     if(Math.hypot(P.x-A.ort[0],P.y-A.ort[1])<0.05){
-      if(A.neu<2){A.neu++;var z=A.ziel,cb2=A.fertig,n=A.neu;if(autoGeh(z[0],z[1],A.v,cb2))AUTO.neu=n;else autoAus();}
+      if(A.neu<2){A.neu++;var z=A.ziel,cb2=A.fertig,n=A.neu,sf=A.sanft,eb=A.endBlick;if(autoGeh(z[0],z[1],A.v,cb2)){AUTO.neu=n;AUTO.sanft=sf;AUTO.endBlick=eb;}else autoAus();}
       else{autoAus();say('Hier komme ich nicht weiter.',2500);}
       return;}
     A.ort=[P.x,P.y];A.tOrt=uhr;}}
@@ -1184,19 +1194,19 @@ function tourPunkt(S){navSicher();var s=navNah(P.x,P.y,0.8,0);if(s<0)return null
   TOUR.cache[key]=res;return res;}
 function tourZu(i){for(;i<TOUR.liste.length;i++){var S=TOUR.liste[i],z=tourPunkt(S);TOUR.i=i;TOUR.phase='geh';
     if(z&&Math.hypot(z[0]-P.x,z[1]-P.y)<0.25){autoAus();tourDa();return;}
-    if(z&&autoGeh(z[0],z[1],roomAt(P.x,P.y)===GARTEN?2.6:1.4,tourDa))return;}             // im Garten zügig, im Haus gemächlich
+    if(z&&autoGeh(z[0],z[1],1.0,tourDa)){AUTO.sanft=true;AUTO.endBlick=z;return;}}                // Tempo regelt autoTick: Garten 2,4 m/s, Haus 1,0 m/s
   tourEnde();}
-function tourDa(){var S=TOUR.liste[TOUR.i],z=tourPunkt(S);TOUR.phase='schau';
-  var hf=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),W=z[3]-z[2],c0,c1;   // hf = waagrechter Bildwinkel: das Bild bleibt im Fächer
+function tourSchwenk(z){var hf=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),W=z[3]-z[2],c0,c1;   // hf = waagrechter Bildwinkel: das Bild bleibt im Fächer
   if(W>hf+0.4){c0=z[2]+hf/2+0.1;c1=z[3]-hf/2-0.1;}else{c0=(z[2]+z[3])/2-0.1;c1=c0+0.2;}
-  if(Math.abs(winkel(c1-P.a))<Math.abs(winkel(c0-P.a))){var q=c0;c0=c1;c1=q;}             // an dem Rand anfangen, der näher liegt
-  TOUR.vor=winkel(c0-P.a);TOUR.rest=c1-c0;TOUR.w1=0.8;TOUR.w2=1.0;
+  return Math.abs(winkel(c1-P.a))<Math.abs(winkel(c0-P.a))?[c1,c0]:[c0,c1];}                                          // an dem Rand anfangen, der näher liegt
+function tourDa(){var S=TOUR.liste[TOUR.i],z=tourPunkt(S),c=tourSchwenk(z);TOUR.phase='schau';
+  TOUR.vor=winkel(c[0]-P.a);TOUR.rest=c[1]-c[0];TOUR.w1=0.5;TOUR.w2=1.0;
   say('Rundgang '+(TOUR.i+1)+' von '+TOUR.liste.length+' · '+tourRaum(S),3200);}
 function tourTick(dt){
   if(TOUR.phase==='geh'){if(!AUTO.pfad)tourZu(TOUR.i+1);return;}                    // Weg verloren: nächster Halt
   if(uhr<AUTO.halt)return;                                                           // der Nutzer sieht sich gerade selbst um
   P.pitch+=(-0.04-P.pitch)*Math.min(1,1.5*dt);
-  if(Math.abs(TOUR.vor)>0.01){var a=Math.max(-1.5*dt,Math.min(1.5*dt,TOUR.vor));P.a+=a;TOUR.vor-=a;return;}
+  if(Math.abs(TOUR.vor)>0.01){var vm=Math.max(0.2,Math.min(0.9,1.6*Math.abs(TOUR.vor)))*dt,a=Math.max(-vm,Math.min(vm,TOUR.vor));P.a+=a;TOUR.vor-=a;return;}   // läuft weich in den Schwenk aus
   if(TOUR.w1>0){TOUR.w1-=dt;return;}
   if(Math.abs(TOUR.rest)>1e-4){var st=Math.max(-0.22*dt,Math.min(0.22*dt,TOUR.rest));P.a+=st;TOUR.rest-=st;return;}   // langsamer Schwenk über den Raum
   if(TOUR.w2>0){TOUR.w2-=dt;return;}
@@ -1243,8 +1253,8 @@ function wandAbstand(dt){var K=0.95,vx=0,vy=0;
   var m=Math.hypot(vx,vy);if(m<0.06)return;var sp=Math.min(0.8,0.9*m)*dt;P.x+=vx/m*sp;P.y+=vy/m*sp;collide();}
 var uhr=0;   // Laufzeit der Begehung in Sekunden, treibt Wartezeiten und Rundgang
 function sim(dt){uhr+=dt;if(mode!=='walk')return;
-  var f=-stick.y*0.74,s=0,hand=false,dr=dz(stick.x,0.18,1);   // 0,74 × 2,3 = 1,7 m/s   // Knüppel: vor/zurück läuft, links/rechts dreht nur (kein Seitwärtsgehen)
-  if(dr!==0){P.a-=dr*1.3*dt;hand=true;}
+  var f=-stick.y*0.54,s=0,hand=false,dr=dz(stick.x,0.18,1);dr=(dr<0?-1:1)*Math.pow(Math.abs(dr),1.5);   // 0,54 × 2,3 = 1,25 m/s; Drehen feinfühlig bei kleinem Ausschlag   // Knüppel: vor/zurück läuft, links/rechts dreht nur (kein Seitwärtsgehen)
+  if(dr!==0){P.a-=dr*0.95*dt;hand=true;}
   if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;
   if(keys.ArrowLeft){P.a+=1.9*dt;hand=true;}if(keys.ArrowRight){P.a-=1.9*dt;hand=true;}
   if(tilt.on&&tilt.seen&&!tilt.zero){var tr=dz(tilt.roll-tilt.r0,4,22);f+=dz(tilt.pitch-tilt.p0,5,20);P.a-=tr*1.6*dt;if(tr!==0)hand=true;}
